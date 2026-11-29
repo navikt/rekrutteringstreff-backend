@@ -49,7 +49,7 @@ class AktivitetskortTest {
     private val meterRegistry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
     private val databaseConfig = DatabaseConfig(localEnv, meterRegistry)
     private val testRepository = TestRepository(databaseConfig)
-    private val repository = Repository(databaseConfig, "http://url/rekrutteringstreff", "http://url/stilling")
+    private val repository = Repository(databaseConfig, "http://url/rekrutteringstreff", "http://url/stilling", "http://url/veileder/stilling")
     private val objectMapper = jacksonMapperBuilder().build()
 
     @BeforeEach
@@ -174,11 +174,17 @@ class AktivitetskortTest {
             assertThat(this["aktivitetskort"]["etiketter"][0]["sentiment"].asString()).isEqualTo("NEUTRAL")
             assertThat(this["aktivitetskort"]["etiketter"][0].has("kode")).isFalse()
             assertThat(this["aktivitetskort"]["handlinger"].isArray).isTrue()
-            assertThat(this["aktivitetskort"]["handlinger"]).hasSize(1)
-            assertThat(this["aktivitetskort"]["handlinger"][0]["tekst"].asString()).isEqualTo("Sjekk ut stillingen")
-            assertThat(this["aktivitetskort"]["handlinger"][0]["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og svar")
-            assertThat(this["aktivitetskort"]["handlinger"][0]["url"].asString()).isEqualTo("http://url/stilling/$expectedStillingId") // TODO: Feil url
-            assertThat(this["aktivitetskort"]["handlinger"][0]["lenkeType"].asString()).isEqualTo("FELLES")
+            val handlinger = this["aktivitetskort"]["handlinger"].toList()
+            assertThat(handlinger).hasSize(2)
+            assertThat(handlinger.map { it["lenkeType"].asString() }).containsExactlyInAnyOrder("EKSTERN", "INTERN")
+            handlinger.forEach {
+                assertThat(it["tekst"].asString()).isEqualTo("Sjekk ut stillingen")
+                assertThat(it["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og svar")
+            }
+            assertThat(handlinger.single { it["lenkeType"].asString() == "EKSTERN" }["url"].asString())
+                .isEqualTo("http://url/stilling/$expectedStillingId")
+            assertThat(handlinger.single { it["lenkeType"].asString() == "INTERN" }["url"].asString())
+                .isEqualTo("http://url/veileder/stilling/$expectedStillingId")
             assertThat(this["aktivitetskort"]["oppgave"].isNull).isTrue()
         }
     }
