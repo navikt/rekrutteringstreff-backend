@@ -27,7 +27,6 @@ import org.testcontainers.utility.DockerImageName
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.ZonedDateTime
-import java.time.temporal.ChronoUnit
 import java.util.*
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -339,8 +338,6 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             endretAv = fnr,
             endretAvType = EndretAvType.PERSONBRUKERIDENT,
         )
-
-        Thread.sleep(2)
 
         rapid.sendTestMessage(
             samtykkeTrukketMelding(
@@ -883,8 +880,6 @@ class RekrutteringsbistandStillingDelingAvCvTest {
         val stillingId = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId)
 
-        Thread.sleep(2)
-
         rapid.sendTestMessage(
             samtykkeBesvartMelding(
                 fnr = fnr,
@@ -1095,42 +1090,38 @@ class RekrutteringsbistandStillingDelingAvCvTest {
         stillingId: UUID,
         stillingsTittel: String,
         forespurtAvIdent: String,
-        svarfrist: ZonedDateTime = ZonedDateTime.now().plusDays(7).truncatedTo(ChronoUnit.MILLIS),
-        forespurtTidspunkt: ZonedDateTime = ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS),
-    ): String {
-        Thread.sleep(2)
-        val now = ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)
-        return """
-            {
-                "@event_name": "samtykke-forespurt-om-deling-av-cv",
-                "fnr": "$fnr",
-                "stillingsId": "$stillingId",
-                "stillingsTittel": "$stillingsTittel",
-                "svarfrist": "$svarfrist",
-                "forespurtAvIdent": "$forespurtAvIdent",
-                "forespurtTidspunkt": "$forespurtTidspunkt",
-                "stillingsinfo": {
-                  "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
-                  "stillingsid": "$stillingId",
-                  "eier": {
-                    "navident": "$forespurtAvIdent",
-                    "navn": "F_$forespurtAvIdent E_$forespurtAvIdent",
-                    "navKontorEnhetId": "0300"
-                  },
-                  "stillingskategori": "STILLING",
-                  "rekrutteringstreffId": null
-                },
-                "stilling": {
-                  "stillingstittel": "Jobbanalytiker",
-                  "erDirektemeldt": true,
-                  "stillingOpprettetTidspunkt": "$now",
-                  "antallStillinger": 1,
-                  "organisasjonsnummer": "936337651",
-                  "stillingensPubliseringstidspunkt": "$now"
-                }
+        svarfrist: ZonedDateTime = ZonedDateTime.now().plusDays(7),
+        forespurtTidspunkt: ZonedDateTime = ZonedDateTime.now(),
+    ) = """
+        {
+            "@event_name": "samtykke-forespurt-om-deling-av-cv",
+            "fnr": "$fnr",
+            "stillingsId": "$stillingId",
+            "stillingsTittel": "$stillingsTittel",
+            "svarfrist": "$svarfrist",
+            "forespurtAvIdent": "$forespurtAvIdent",
+            "forespurtTidspunkt": "$forespurtTidspunkt",
+            "stillingsinfo": {
+              "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
+              "stillingsid": "$stillingId",
+              "eier": {
+                "navident": "$forespurtAvIdent",
+                "navn": "F_$forespurtAvIdent E_$forespurtAvIdent",
+                "navKontorEnhetId": "0300"
+              },
+              "stillingskategori": "STILLING",
+              "rekrutteringstreffId": null
+            },
+            "stilling": {
+              "stillingstittel": "Jobbanalytiker",
+              "erDirektemeldt": true,
+              "stillingOpprettetTidspunkt": "${ZonedDateTime.now()}",
+              "antallStillinger": 1,
+              "organisasjonsnummer": "936337651",
+              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now()}"
             }
-        """.trimIndent()
-    }
+        }
+    """.trimIndent()
 
     private fun samtykkeBesvartMelding(
         fnr: String,
@@ -1138,7 +1129,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
         samtykkeGitt: Boolean,
         besvartAvIdent: String,
         besvartAvIdentType: IdentType,
-        besvartTidspunkt: ZonedDateTime = ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS),
+        besvartTidspunkt: ZonedDateTime = ZonedDateTime.now(),
     ) = """
         {
             "@event_name": "samtykke-forespørsel-om-deling-av-cv-besvart",
@@ -1163,10 +1154,10 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "stilling": {
               "stillingstittel": "Jobbanalytiker",
               "erDirektemeldt": true,
-              "stillingOpprettetTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+              "stillingOpprettetTidspunkt": "${ZonedDateTime.now()}",
               "antallStillinger": 1,
               "organisasjonsnummer": "936337651",
-              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}"
+              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now()}"
             }
         }
     """.trimIndent()
@@ -1184,7 +1175,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "stillingsTittel": "Test Stilling",
             "trukketAvIdent": "$trukketAvIdent",
             "trukketAvIdentType": "$trukketAvIdentType",
-            "trukketTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+            "trukketTidspunkt": "${ZonedDateTime.now()}",
             "stillingsinfo": {
               "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
               "stillingsid": "$stillingId",
@@ -1199,10 +1190,10 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "stilling": {
               "stillingstittel": "Jobbanalytiker",
               "erDirektemeldt": true,
-              "stillingOpprettetTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+              "stillingOpprettetTidspunkt": "${ZonedDateTime.now()}",
               "antallStillinger": 1,
               "organisasjonsnummer": "936337651",
-              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}"
+              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now()}"
             }
         }
     """.trimIndent()
@@ -1216,7 +1207,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "fnr": "$fnr",
             "stillingsId": "$stillingId",
             "stillingsTittel": "Test Stilling",
-            "samtykkeGittTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+            "samtykkeGittTidspunkt": "${ZonedDateTime.now()}",
             "stillingsinfo": {
               "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
               "stillingsid": "$stillingId",
@@ -1231,10 +1222,10 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "stilling": {
               "stillingstittel": "Jobbanalytiker",
               "erDirektemeldt": true,
-              "stillingOpprettetTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+              "stillingOpprettetTidspunkt": "${ZonedDateTime.now()}",
               "antallStillinger": 1,
               "organisasjonsnummer": "936337651",
-              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}"
+              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now()}"
             }
         }
     """.trimIndent()
@@ -1247,7 +1238,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "@event_name": "samtykke-forespørsel-deling-av-cv-svarfrist-utløpt",
             "stillingsId": "$stillingId",
             "fnr": "$fnr",
-            "svarfrist": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+            "svarfrist": "${ZonedDateTime.now()}",
             "stillingsinfo": {
               "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
               "stillingsid": "$stillingId",
@@ -1262,10 +1253,10 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "stilling": {
               "stillingstittel": "Jobbanalytiker",
               "erDirektemeldt": true,
-              "stillingOpprettetTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+              "stillingOpprettetTidspunkt": "${ZonedDateTime.now()}",
               "antallStillinger": 1,
               "organisasjonsnummer": "936337651",
-              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}"
+              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now()}"
             }
         }
     """.trimIndent()
@@ -1306,7 +1297,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             ${behov?.let { "\"@behov\": [${it.joinToString(",") { behov -> "\"$behov\"" }}]," } ?: ""}
             ${fodselsnummer?.let { "\"fodselsnummer\": \"$it\"," } ?: ""}
             "utførtAvNavIdent": "$navIdent",
-            "tidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+            "tidspunkt": "${ZonedDateTime.now()}",
             "stillingsinfo": {
               "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
               "stillingsid": "$stillingId",
@@ -1321,10 +1312,10 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "stilling": {
               "stillingstittel": "Jobbanalytiker",
               "erDirektemeldt": true,
-              "stillingOpprettetTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+              "stillingOpprettetTidspunkt": "${ZonedDateTime.now()}",
               "antallStillinger": 1,
               "organisasjonsnummer": "936337651",
-              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}"
+              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now()}"
             }
         }
     """.trimIndent()
@@ -1341,7 +1332,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "@event_name": "kandidat_v2.LukketKandidatliste",
             "stillingsId": "$stillingId",
             "utførtAvNavIdent": "$navIdent",
-            "tidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+            "tidspunkt": "${ZonedDateTime.now()}",
             "aktørIderFikkJobben": [${aktørIderFikkJobben.joinToString(",") { "\"$it\"" }}],
             "aktørIderFikkIkkeJobben": [${aktørIderFikkIkkeJobben.joinToString(",") { "\"$it\"" }}],
             ${fodselsnummerliste?.let { "\"fodselsnummerliste\": ${jacksonObjectMapper().writeValueAsString(it)}," } ?: ""}
@@ -1360,10 +1351,10 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "stilling": {
               "stillingstittel": "Jobbanalytiker",
               "erDirektemeldt": true,
-              "stillingOpprettetTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+              "stillingOpprettetTidspunkt": "${ZonedDateTime.now()}",
               "antallStillinger": 1,
               "organisasjonsnummer": "936337651",
-              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}"
+              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now()}"
             }
         }
     """.trimIndent()
