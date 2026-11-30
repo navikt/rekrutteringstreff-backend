@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.utility.DockerImageName
@@ -942,6 +943,55 @@ class RekrutteringsbistandStillingDelingAvCvTest {
     }
 
     @Test
+    fun `gjentatt samtykkesvar skal ikke overskrive etiketten etter CV-deling av samme veileder`() {
+        val fnr = "00000000006"
+        val stillingId = UUID.randomUUID()
+        opprettDeltStilling(fnr, stillingId)
+        val svar = samtykkeBesvartMelding(fnr, stillingId, true, "Z123456", IdentType.NAV_IDENT)
+        rapid.sendTestMessage(svar)
+        rapid.sendTestMessage(cvDeltMelding(stillingId, fodselsnummerliste = mapOf("1000000000001" to fnr)))
+        val før = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(før).hasSize(3)
+        assertEtikett(før.last(), "CV er delt med arbeidsgiver", "NEUTRAL")
+
+        rapid.sendTestMessage(svar)
+
+        val etter = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(etter).usingRecursiveComparison().isEqualTo(før)
+        assertThat(rapid.inspektør.size).isZero()
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `eldre samtykkesvar skal ignoreres etter CV-deling`(samtykkeGitt: Boolean) {
+        val fnr = "00000000006"
+        val stillingId = UUID.randomUUID()
+        opprettDeltStilling(fnr, stillingId)
+        rapid.sendTestMessage(samtykkeBesvartMelding(fnr, stillingId, true, "Z123456", IdentType.NAV_IDENT))
+        rapid.sendTestMessage(cvDeltMelding(stillingId, fodselsnummerliste = mapOf("1000000000001" to fnr)))
+        val før = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(før).hasSize(3)
+        assertEtikett(før.last(), "CV er delt med arbeidsgiver", "NEUTRAL")
+
+        rapid.sendTestMessage(
+            samtykkeBesvartMelding(
+                fnr, stillingId, samtykkeGitt, fnr, IdentType.FNR,
+                besvartTidspunkt = ZonedDateTime.now().minusDays(1),
+            )
+        )
+
+        assertThat(testRepository.hentAlleRekrutteringsbistandStillinger())
+            .usingRecursiveComparison().isEqualTo(før)
+
+        rapid.sendTestMessage(samtykkeBesvartMelding(fnr, stillingId, false, fnr, IdentType.FNR))
+
+        val etter = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(etter).hasSize(4)
+        assertThat(etter.last().aktivitetsStatus).isEqualTo(AktivitetsStatus.AVBRUTT.name)
+        assertThat(jacksonObjectMapper().readTree(etter.last().etiketter)).isEmpty()
+    }
+
+    @Test
     fun `CV-delt skal bare oppdatere riktig kandidat og stilling med samtykke`() {
         val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
@@ -1080,6 +1130,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
         samtykkeGitt: Boolean,
         besvartAvIdent: String,
         besvartAvIdentType: IdentType,
+        besvartTidspunkt: ZonedDateTime = ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS),
     ) = """
         {
             "@event_name": "samtykke-forespørsel-om-deling-av-cv-besvart",
@@ -1089,7 +1140,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "samtykkeGitt": "$samtykkeGitt",
             "besvartAvIdent": "$besvartAvIdent",
             "besvartAvIdentType": "$besvartAvIdentType",
-            "besvartTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+            "besvartTidspunkt": "$besvartTidspunkt",
             "stillingsinfo": {
               "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
               "stillingsid": "$stillingId",
