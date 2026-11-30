@@ -6,10 +6,10 @@
 slf4j = "2.0.20"
 logback = "1.6.8"
 logstash-logback-encoder = "9.0"
-junit-jupiter = "5.14.4"
-junit-platform = "1.14.4"
+junit-jupiter = "6.1.3"
+junit-platform = "6.1.3"
 assertj = "3.27.7"
-rapids-and-rivers = "2026091610031789545782"
+rapids-and-rivers = "2026111908531795074794"
 
 # Sikkerhetsfikser for transitive avhengigheter (logstash-logback-encoder, rapids-and-rivers/kafka-clients og jwks-rsa).
 # Fjern når de som drar dem inn bruker rettede versjoner.
@@ -28,7 +28,7 @@ junit-jupiter-params = { module = "org.junit.jupiter:junit-jupiter-params", vers
 junit-jupiter-engine = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref = "junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-platform" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
-rapids-and-rivers = { module = "com.github.navikt:rapids-and-rivers", version.ref = "rapids-and-rivers" }
+rapids-and-rivers = { module = "com.github.navikt.rapids-and-rivers:rapids-and-rivers", version.ref = "rapids-and-rivers" }
 # Rapids and rivers uten Ktor. Aliasene starter ikke med rapids-and-rivers, for da blir libs.rapids.and.rivers en gruppe.
 tbd-rapids-and-rivers-impl = { module = "com.github.navikt.rapids-and-rivers:rapids-and-rivers-impl", version.ref = "rapids-and-rivers" }
 tbd-rapids-and-rivers-api = { module = "com.github.navikt.rapids-and-rivers:rapids-and-rivers-api", version.ref = "rapids-and-rivers" }
