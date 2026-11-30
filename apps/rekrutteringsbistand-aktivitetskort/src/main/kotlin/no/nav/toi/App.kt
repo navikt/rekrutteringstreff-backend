@@ -81,15 +81,16 @@ class App(
 
     private fun startRapidsAndRivers() {
         log.info("Starter RapidsConnection")
-        if(!Miljø.fraClusterNavn(System.getenv("NAIS_CLUSTER_NAME")).erProd) {
-            SamtykkeForespurtLytter(rapidsConnection, repository)
-            SamtykkeStatusLytter.registrer(rapidsConnection, repository)
-            RegistrertFattJobbenBehovLytter(rapidsConnection)
-            RegistrertFattJobbenLytter(rapidsConnection, repository)
-            KandidatlisteLukketBehovLytter(rapidsConnection)
-            KandidatlisteLukketLytter(rapidsConnection, repository)
-            SelvbetjentAktivitetskortLytter(rapidsConnection, repository)
-        }
+
+        // Samtykke til å dele CV med arbeidsgiver
+        SamtykkeForespurtLytter(rapidsConnection, repository)
+        SamtykkeStatusLytter.registrer(rapidsConnection, repository)
+        RegistrertFattJobbenBehovLytter(rapidsConnection)
+        RegistrertFattJobbenLytter(rapidsConnection, repository)
+        KandidatlisteLukketBehovLytter(rapidsConnection)
+        KandidatlisteLukketLytter(rapidsConnection, repository)
+        SelvbetjentAktivitetskortLytter(rapidsConnection, repository)
+
         // Rekrutteringstreff
         RekrutteringstreffInvitasjonLytter(rapidsConnection, repository)
         RekrutteringstreffSvarOgStatusLytter(rapidsConnection, repository)
