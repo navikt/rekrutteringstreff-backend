@@ -16,8 +16,6 @@ import no.nav.toi.aktivitetskort.WorkOpType
 import no.nav.toi.aktivitetskort.scheduler
 import no.nav.toi.rekrutteringsbistand.CvDeltMedArbeidsgiverBehovLytter
 import no.nav.toi.rekrutteringsbistand.CvDeltMedArbeidsgiverLytter
-import no.nav.toi.rekrutteringsbistand.CvDeltMedArbeidsgiverBehovLytter
-import no.nav.toi.rekrutteringsbistand.CvDeltMedArbeidsgiverLytter
 import no.nav.toi.rekrutteringsbistand.KandidatlisteLukketBehovLytter
 import no.nav.toi.rekrutteringsbistand.KandidatlisteLukketLytter
 import no.nav.toi.rekrutteringsbistand.RegistrertFattJobbenBehovLytter
