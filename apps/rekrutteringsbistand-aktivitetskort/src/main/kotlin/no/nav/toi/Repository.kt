@@ -474,6 +474,7 @@ class Repository(
                 WHERE (siste_aktivitetskort.aktivitets_status IS DISTINCT FROM ?
                    OR siste_aktivitetskort.endret_av IS DISTINCT FROM ?
                    OR siste_aktivitetskort.endret_av_type IS DISTINCT FROM ?
+                   ${if (etiketter != null) "OR siste_aktivitetskort.etiketter::jsonb IS DISTINCT FROM ?::jsonb" else ""}
                    ${if (detaljer == null) "" else "OR siste_aktivitetskort.detaljer::jsonb IS DISTINCT FROM ?::jsonb"})
                 """.trimIndent() + if (forventetSisteAktivitetsstatus != null) {
                     " AND siste_aktivitetskort.aktivitets_status = ANY(?)"
@@ -504,6 +505,9 @@ class Repository(
                 setString(indexOffset++, aktivitetsStatus.name)
                 setString(indexOffset++, endretAv)
                 setString(indexOffset++, endretAvType.name)
+                if (etiketter != null) {
+                    setString(indexOffset++, jackson3ObjectMapper.writeValueAsString(etiketter))
+                }
                 if (detaljer != null) {
                     setString(indexOffset++, jackson3ObjectMapper.writeValueAsString(detaljer))
                 }

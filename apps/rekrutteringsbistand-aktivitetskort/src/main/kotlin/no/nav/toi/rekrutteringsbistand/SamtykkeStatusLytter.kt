@@ -25,6 +25,7 @@ private sealed interface SamtykkeStatusHendelse {
     fun endretAvType(packet: JsonMessage): EndretAvType
     fun etiketter(packet: JsonMessage): List<AktivitetskortEtikett>
     fun forventetSisteAktivitetsstatus(): List<AktivitetsStatus>? = null
+    fun kunHvisNyereEnn(packet: JsonMessage): ZonedDateTime? = null
 }
 
 class SamtykkeStatusLytter private constructor(
@@ -71,6 +72,7 @@ class SamtykkeStatusLytter private constructor(
             etiketter = hendelse.etiketter(packet),
             detaljer = emptyList(),
             forventetSisteAktivitetsstatus = hendelse.forventetSisteAktivitetsstatus(),
+            kunHvisNyereEnn = hendelse.kunHvisNyereEnn(packet),
         )
     }
 
@@ -128,6 +130,8 @@ private object SamtykkeBesvartHendelse : SamtykkeStatusHendelse {
 
     override fun endretAvType(packet: JsonMessage) =
         IdentType.valueOf(packet["besvartAvIdentType"].asString()).tilEndretAvType()
+
+    override fun kunHvisNyereEnn(packet: JsonMessage) = ZonedDateTime.parse(packet["besvartTidspunkt"].asString())
 
     override fun etiketter(packet: JsonMessage) =
         if (packet["samtykkeGitt"].asString().toBooleanStrict()) {

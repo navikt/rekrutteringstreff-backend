@@ -1,6 +1,7 @@
 package no.nav.toi
 
 import no.nav.toi.aktivitetskort.ErrorType
+import java.sql.Connection
 import java.sql.Timestamp
 import java.time.LocalDate
 import java.time.ZoneId
@@ -10,8 +11,13 @@ import kotlin.use
 
 class TestRepository(private val databaseConfig: DatabaseConfig) {
 
+    private fun <T> medTilkobling(block: (Connection) -> T): T =
+        databaseConfig.lagDatasource().use { dataSource ->
+            dataSource.connection.use(block)
+        }
+
     fun slettAlt() {
-        databaseConfig.lagDatasource().connection.use { connection ->
+        medTilkobling { connection ->
             connection.createStatement().use { statement ->
                 statement.execute("DELETE FROM delt_stilling")
                 statement.execute("DELETE FROM rekrutteringstreff")
@@ -20,7 +26,7 @@ class TestRepository(private val databaseConfig: DatabaseConfig) {
         }
     }
 
-    fun hentAlleRekrutteringstreffInvitasjoner() = databaseConfig.lagDatasource().connection.use { connection ->
+    fun hentAlleRekrutteringstreffInvitasjoner() = medTilkobling { connection ->
         connection.prepareStatement(
             """
                     SELECT * FROM aktivitetskort
@@ -64,7 +70,7 @@ class TestRepository(private val databaseConfig: DatabaseConfig) {
         }
     }
 
-    fun hentAlleRekrutteringsbistandStillinger() = databaseConfig.lagDatasource().connection.use { connection ->
+    fun hentAlleRekrutteringsbistandStillinger() = medTilkobling { connection ->
         connection.prepareStatement(
             """
                         SELECT * FROM aktivitetskort
