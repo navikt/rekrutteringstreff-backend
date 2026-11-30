@@ -16,6 +16,8 @@ import no.nav.toi.aktivitetskort.WorkOpType
 import no.nav.toi.aktivitetskort.scheduler
 import no.nav.toi.rekrutteringsbistand.CvDeltMedArbeidsgiverBehovLytter
 import no.nav.toi.rekrutteringsbistand.CvDeltMedArbeidsgiverLytter
+import no.nav.toi.rekrutteringsbistand.CvDeltMedArbeidsgiverBehovLytter
+import no.nav.toi.rekrutteringsbistand.CvDeltMedArbeidsgiverLytter
 import no.nav.toi.rekrutteringsbistand.KandidatlisteLukketBehovLytter
 import no.nav.toi.rekrutteringsbistand.KandidatlisteLukketLytter
 import no.nav.toi.rekrutteringsbistand.RegistrertFattJobbenBehovLytter
@@ -83,17 +85,18 @@ class App(
 
     private fun startRapidsAndRivers() {
         log.info("Starter RapidsConnection")
-        if(!Miljø.fraClusterNavn(System.getenv("NAIS_CLUSTER_NAME")).erProd) {
-            SamtykkeForespurtLytter(rapidsConnection, repository)
-            SamtykkeStatusLytter.registrer(rapidsConnection, repository)
-            CvDeltMedArbeidsgiverBehovLytter(rapidsConnection)
-            CvDeltMedArbeidsgiverLytter(rapidsConnection, repository)
-            RegistrertFattJobbenBehovLytter(rapidsConnection)
-            RegistrertFattJobbenLytter(rapidsConnection, repository)
-            KandidatlisteLukketBehovLytter(rapidsConnection)
-            KandidatlisteLukketLytter(rapidsConnection, repository)
-            SelvbetjentAktivitetskortLytter(rapidsConnection, repository)
-        }
+
+        // Samtykke til å dele CV med arbeidsgiver
+        SamtykkeForespurtLytter(rapidsConnection, repository)
+        SamtykkeStatusLytter.registrer(rapidsConnection, repository)
+        CvDeltMedArbeidsgiverBehovLytter(rapidsConnection)
+        CvDeltMedArbeidsgiverLytter(rapidsConnection, repository)
+        RegistrertFattJobbenBehovLytter(rapidsConnection)
+        RegistrertFattJobbenLytter(rapidsConnection, repository)
+        KandidatlisteLukketBehovLytter(rapidsConnection)
+        KandidatlisteLukketLytter(rapidsConnection, repository)
+        SelvbetjentAktivitetskortLytter(rapidsConnection, repository)
+
         // Rekrutteringstreff
         RekrutteringstreffInvitasjonLytter(rapidsConnection, repository)
         RekrutteringstreffSvarOgStatusLytter(rapidsConnection, repository)
