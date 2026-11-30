@@ -49,7 +49,7 @@ class AktivitetskortTest {
     private val meterRegistry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
     private val databaseConfig = DatabaseConfig(localEnv, meterRegistry)
     private val testRepository = TestRepository(databaseConfig)
-    private val repository = Repository(databaseConfig, "http://url/rekrutteringstreff", "http://url/stilling")
+    private val repository = Repository(databaseConfig, "http://url/rekrutteringstreff", "http://url/stilling", "http://url/veileder/stilling")
     private val objectMapper = jacksonMapperBuilder().build()
 
     @BeforeEach
@@ -65,7 +65,7 @@ class AktivitetskortTest {
     @Test
     fun `bestill rekrutteringstreff-aktivitetskort`() {
         val producer = MockProducer(true, null, StringSerializer(), StringSerializer())
-        val expectedFnr = "12345678910"
+        val expectedFnr = "00000000029"
         val expectedRekrutteringstreffId = UUID.randomUUID()
         val expectedTittel = "Test Rekrutteringstreff"
         val expectedBeskrivelse = RekrutteringstreffType.beskrivelse
@@ -126,7 +126,7 @@ class AktivitetskortTest {
     @Test
     fun `bestill aktivitetskort for delt stilling`() {
         val producer = MockProducer(true, null, StringSerializer(), StringSerializer())
-        val expectedFnr = "12345678910"
+        val expectedFnr = "00000000029"
         val expectedStillingId = UUID.randomUUID()
         val expectedTittel = "Teststilling"
         val expectedOpprettetAv = "testuser"
@@ -174,11 +174,17 @@ class AktivitetskortTest {
             assertThat(this["aktivitetskort"]["etiketter"][0]["sentiment"].asString()).isEqualTo("NEUTRAL")
             assertThat(this["aktivitetskort"]["etiketter"][0].has("kode")).isFalse()
             assertThat(this["aktivitetskort"]["handlinger"].isArray).isTrue()
-            assertThat(this["aktivitetskort"]["handlinger"]).hasSize(1)
-            assertThat(this["aktivitetskort"]["handlinger"][0]["tekst"].asString()).isEqualTo("Sjekk ut stillingen")
-            assertThat(this["aktivitetskort"]["handlinger"][0]["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og svar")
-            assertThat(this["aktivitetskort"]["handlinger"][0]["url"].asString()).isEqualTo("http://url/stilling/$expectedStillingId") // TODO: Feil url
-            assertThat(this["aktivitetskort"]["handlinger"][0]["lenkeType"].asString()).isEqualTo("FELLES")
+            val handlinger = this["aktivitetskort"]["handlinger"].toList()
+            assertThat(handlinger).hasSize(2)
+            assertThat(handlinger.map { it["lenkeType"].asString() }).containsExactlyInAnyOrder("EKSTERN", "INTERN")
+            handlinger.forEach {
+                assertThat(it["tekst"].asString()).isEqualTo("Sjekk ut stillingen")
+                assertThat(it["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og svar")
+            }
+            assertThat(handlinger.single { it["lenkeType"].asString() == "EKSTERN" }["url"].asString())
+                .isEqualTo("http://url/stilling/$expectedStillingId")
+            assertThat(handlinger.single { it["lenkeType"].asString() == "INTERN" }["url"].asString())
+                .isEqualTo("http://url/veileder/stilling/$expectedStillingId")
             assertThat(this["aktivitetskort"]["oppgave"].isNull).isTrue()
         }
     }
@@ -187,7 +193,7 @@ class AktivitetskortTest {
     fun `workop skal gi type WORKOP og tilpassede tekster paa aktivitetskortet`() {
         val producer = MockProducer(true, null, StringSerializer(), StringSerializer())
         repository.opprettRekrutteringstreffInvitasjon(
-            fnr = "12345678910",
+            fnr = "00000000029",
             rekrutteringstreffId = UUID.randomUUID(),
             tittel = "Test WorkOp",
             startDato = LocalDate.now().plusDays(1),
@@ -218,7 +224,7 @@ class AktivitetskortTest {
     @Test
     fun `tittel med spesialtegn skal gi gyldig json og bevares uendret`() {
         val producer = MockProducer(true, null, StringSerializer(), StringSerializer())
-        val expectedFnr = "12345678910"
+        val expectedFnr = "00000000029"
         val expectedRekrutteringstreffId = UUID.randomUUID()
         val expectedTittel = "Jobbtreff og mulighet for jobb deltid\\fulltid\\sommer \"kvelder\"\nog\u00A0helger"
         val expectedAktivitetskortId = repository.opprettRekrutteringstreffInvitasjon(
@@ -249,7 +255,7 @@ class AktivitetskortTest {
         val producer = MockProducer(true, null, StringSerializer(), StringSerializer())
 
         repository.opprettRekrutteringstreffInvitasjon(
-            fnr = "12345678910",
+            fnr = "00000000029",
             rekrutteringstreffId = UUID.randomUUID(),
             tittel = "Test Rekrutteringstreff",
             startDato = LocalDate.now().plusDays(1),
@@ -465,7 +471,7 @@ class AktivitetskortTest {
     fun `feilkø-hendelse for delt stilling skal føre til melding på rapid`() {
         val stillingId = UUID.randomUUID()
         repository.opprettDeltStilling(
-            fnr = "12345678910",
+            fnr = "00000000029",
             stillingId = stillingId.toString(),
             tittel = "Teststilling",
             opprettetAv = "testuser",
@@ -603,7 +609,7 @@ class AktivitetskortTest {
 
 private fun Repository.opprettTestRekrutteringstreffInvitasjon() {
     opprettRekrutteringstreffInvitasjon(
-        fnr = "12345678910",
+        fnr = "00000000029",
         rekrutteringstreffId = UUID.randomUUID(),
         tittel = "Test Rekrutteringstreff",
         startDato = LocalDate.now().plusDays(1),

@@ -18,6 +18,8 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.utility.DockerImageName
@@ -47,7 +49,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
     private val rapid = TestRapid()
     private val databaseConfig = DatabaseConfig(localEnv, meterRegistry)
     private val testRepository = TestRepository(databaseConfig)
-    private val repository = Repository(databaseConfig, "http://url", "http://url/stilling")
+    private val repository = Repository(databaseConfig, "http://url", "http://url/stilling", "http://url/veileder/stilling")
     private val app = App(
         port = appPort,
         rapidsConnection = rapid,
@@ -81,7 +83,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `forespurt samtykke skal opprette aktivitetskort i forslag`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         val tittel = "Test Stilling"
         val opprettetAv = "testuser"
@@ -119,43 +121,121 @@ class RekrutteringsbistandStillingDelingAvCvTest {
     }
 
     @Test
-    fun `forespurt samtykke med samme kandidat og stilling skal ignoreres`() {
-        val fnr = "01010012345"
+    fun `forespurt samtykke med samme kandidat, stilling og svarfrist skal ignoreres`() {
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
-        val tittel = "Test Stilling"
-        val opprettetAv = "testuser"
-
-        rapid.sendTestMessage(
-            samtykkeForespurtMelding(
-                fnr = fnr,
-                stillingId = stillingId,
-                stillingsTittel = tittel,
-                forespurtAvIdent = opprettetAv,
-            )
+        val melding = samtykkeForespurtMelding(
+            fnr = fnr,
+            stillingId = stillingId,
+            stillingsTittel = "Test Stilling",
+            forespurtAvIdent = "testuser",
         )
+
+        rapid.sendTestMessage(melding)
         val expectedRekrutteringsbistandStillinger = testRepository.hentAlleRekrutteringsbistandStillinger()
         assertThat(expectedRekrutteringsbistandStillinger).hasSize(1)
-        rapid.sendTestMessage(
-            samtykkeForespurtMelding(
-                fnr = fnr,
-                stillingId = stillingId,
-                stillingsTittel = tittel,
-                forespurtAvIdent = opprettetAv,
-            )
-        )
+        rapid.sendTestMessage(melding)
 
         val actualRekrutteringsbistandStillinger = testRepository.hentAlleRekrutteringsbistandStillinger()
         assertThat(actualRekrutteringsbistandStillinger).hasSize(1)
         assertThat(actualRekrutteringsbistandStillinger.first()).usingRecursiveComparison().isEqualTo(expectedRekrutteringsbistandStillinger.first())
-        val inspektør = rapid.inspektør
-        assertThat(inspektør.size).isEqualTo(1)
+        assertThat(rapid.inspektør.size).isEqualTo(1)
+    }
+
+    @Test
+    fun `ny forespørsel skal flytte avbrutt aktivitetskort til forslag med ny svarfrist`() {
+        val fnr = "00000000006"
+        val stillingId = UUID.randomUUID()
+        val navIdent = "Z999999"
+        opprettDeltStilling(fnr, stillingId, AktivitetsStatus.AVBRUTT)
+
+        rapid.sendTestMessage(
+            samtykkeForespurtMelding(
+                fnr = fnr,
+                stillingId = stillingId,
+                stillingsTittel = "Test Stilling",
+                forespurtAvIdent = navIdent,
+                svarfrist = ZonedDateTime.parse("2026-12-10T00:59:59.999+01:00[Europe/Oslo]"),
+                forespurtTidspunkt = ZonedDateTime.now().plusMinutes(1),
+            )
+        )
+
+        val hendelser = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(hendelser).hasSize(3)
+        assertThat(hendelser.map { it.aktivitetskortId }.distinct()).hasSize(1)
+        hendelser.last().apply {
+            assertThat(aktivitetsStatus).isEqualTo(AktivitetsStatus.FORSLAG.name)
+            assertThat(opprettetAv).isEqualTo(navIdent)
+            assertThat(opprettetAvType).isEqualTo(EndretAvType.NAVIDENT.name)
+            assertThat(detaljer).isEqualToIgnoringWhitespace("[{\"label\":\"Svarfrist\",\"verdi\":\"09.\u00A0desember\u00A02026\"}]")
+            val etikett = jacksonObjectMapper().readTree(etiketter).single()
+            assertThat(etikett["tekst"].asString()).isEqualTo("Venter på svar fra deg")
+            val handlingNoder = jacksonObjectMapper().readTree(handlinger).toList()
+            assertThat(handlingNoder).hasSize(2)
+            assertThat(handlingNoder.map { it["lenkeType"].asString() }).containsExactlyInAnyOrder("EKSTERN", "INTERN")
+            handlingNoder.forEach { assertThat(it["subtekst"].asString()).isEqualTo(DeleCvMedArbeidsgiverType.handlingSubtekst) }
+        }
+        assertThat(rapid.inspektør.size).isZero()
+    }
+
+    @Test
+    fun `ny forespørsel på aktivitetskort i forslag skal oppdatere svarfristen`() {
+        val fnr = "00000000006"
+        val stillingId = UUID.randomUUID()
+        val navIdent = "Z123456"
+        val førsteSvarfrist = ZonedDateTime.parse("2026-11-27T00:59:59.999+01:00[Europe/Oslo]")
+        val nySvarfrist = ZonedDateTime.parse("2026-12-10T00:59:59.999+01:00[Europe/Oslo]")
+
+        rapid.sendTestMessage(samtykkeForespurtMelding(fnr, stillingId, "Test Stilling", navIdent, førsteSvarfrist))
+        rapid.sendTestMessage(samtykkeForespurtMelding(fnr, stillingId, "Test Stilling", navIdent, nySvarfrist, ZonedDateTime.now().plusMinutes(1)))
+
+        val hendelser = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(hendelser).hasSize(2)
+        assertThat(hendelser.map { it.aktivitetsStatus }).containsOnly(AktivitetsStatus.FORSLAG.name)
+        assertThat(hendelser.last().detaljer).contains("09.\u00A0desember\u00A02026")
+    }
+
+    @Test
+    fun `ny forespørsel skal flytte fullført aktivitetskort til forslag`() {
+        val fnr = "00000000006"
+        val stillingId = UUID.randomUUID()
+        opprettDeltStilling(fnr, stillingId, AktivitetsStatus.FULLFORT)
+
+        rapid.sendTestMessage(
+            samtykkeForespurtMelding(fnr, stillingId, "Test Stilling", "Z999999", forespurtTidspunkt = ZonedDateTime.now().plusMinutes(1))
+        )
+
+        val hendelser = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(hendelser).hasSize(3)
+        assertThat(hendelser.map { it.aktivitetskortId }.distinct()).hasSize(1)
+        hendelser.last().apply {
+            assertThat(aktivitetsStatus).isEqualTo(AktivitetsStatus.FORSLAG.name)
+            assertThat(detaljer).contains("Svarfrist")
+        }
+    }
+
+    @Test
+    fun `forespørsel som er eldre enn siste endring på aktivitetskortet skal ignoreres`() {
+        val fnr = "00000000006"
+        val stillingId = UUID.randomUUID()
+        opprettDeltStilling(fnr, stillingId, AktivitetsStatus.AVBRUTT)
+        val før = testRepository.hentAlleRekrutteringsbistandStillinger()
+
+        rapid.sendTestMessage(
+            samtykkeForespurtMelding(fnr, stillingId, "Test Stilling", "Z999999", forespurtTidspunkt = ZonedDateTime.now().minusDays(1))
+        )
+
+        val etter = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(etter).hasSize(2)
+        assertThat(etter).usingRecursiveComparison().isEqualTo(før)
+        assertThat(etter.last().aktivitetsStatus).isEqualTo(AktivitetsStatus.AVBRUTT.name)
     }
 
     @Test
     fun `samtykke besvart med ja skal flytte aktivitetskort til gjennomføres`() {
         testSamtykkeBesvart(
             samtykkeGitt = true,
-            besvartAvIdent = "01010012345",
+            besvartAvIdent = "00000000006",
             besvartAvIdentType = IdentType.FNR,
             forventetAktivitetsStatus = AktivitetsStatus.GJENNOMFORES,
             forventetEndretAvType = EndretAvType.PERSONBRUKERIDENT,
@@ -166,7 +246,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
     fun `samtykke besvart med nei skal flytte aktivitetskort til avbrutt`() {
         testSamtykkeBesvart(
             samtykkeGitt = false,
-            besvartAvIdent = "01010012345",
+            besvartAvIdent = "00000000006",
             besvartAvIdentType = IdentType.FNR,
             forventetAktivitetsStatus = AktivitetsStatus.AVBRUTT,
             forventetEndretAvType = EndretAvType.PERSONBRUKERIDENT,
@@ -175,7 +255,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `samme svar skal bare lagres én gang`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         repository.opprettDeltStilling(
             fnr = fnr,
@@ -205,7 +285,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `nytt svar skal lagres når aktivitetsstatus er endret`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         val navIdent = "Z123456"
         repository.opprettDeltStilling(
@@ -248,7 +328,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `samtykke trukket av veileder skal flytte aktivitetskort til avbrutt`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         val navIdent = "Z999999"
         opprettDeltStilling(fnr, stillingId)
@@ -280,7 +360,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `utløpt svarfrist skal flytte aktivitetskort til avbrutt`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId)
 
@@ -298,9 +378,70 @@ class RekrutteringsbistandStillingDelingAvCvTest {
         }
     }
 
+    @ParameterizedTest
+    @EnumSource(AktivitetsStatus::class, names = ["GJENNOMFORES", "FORSLAG"])
+    fun `utløpt samtykke skal flytte aktivitetskort til fullført`(fraStatus: AktivitetsStatus) {
+        val fnr = "00000000006"
+        val stillingId = UUID.randomUUID()
+        opprettDeltStilling(fnr, stillingId, fraStatus)
+        val antallFør = testRepository.hentAlleRekrutteringsbistandStillinger().size
+
+        rapid.sendTestMessage(samtykkeUtløptMelding(fnr, stillingId))
+
+        val hendelser = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(hendelser).hasSize(antallFør + 1)
+        assertThat(hendelser.map { it.aktivitetskortId }.distinct()).hasSize(1)
+        hendelser.last().also { hendelse ->
+            assertThat(hendelse.aktivitetsStatus).isEqualTo(AktivitetsStatus.FULLFORT.name)
+            assertThat(hendelse.opprettetAv).isEqualTo(EndretAvType.SYSTEM.name)
+            assertThat(hendelse.opprettetAvType).isEqualTo(EndretAvType.SYSTEM.name)
+            assertThat(hendelse.stillingId).isEqualTo(stillingId)
+            assertThat(hendelse.fnr).isEqualTo(fnr)
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(AktivitetsStatus::class, names = ["GJENNOMFORES", "FORSLAG"], mode = EnumSource.Mode.EXCLUDE)
+    fun `utløpt samtykke skal ikke endre aktivitetskort som ikke er i gjennomføres eller forslag`(fraStatus: AktivitetsStatus) {
+        val fnr = "00000000006"
+        val stillingId = UUID.randomUUID()
+        opprettDeltStilling(fnr, stillingId, fraStatus)
+        val hendelserFør = testRepository.hentAlleRekrutteringsbistandStillinger()
+
+        rapid.sendTestMessage(samtykkeUtløptMelding(fnr, stillingId))
+
+        val hendelser = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(hendelser).hasSize(hendelserFør.size)
+        assertThat(hendelser.last().aktivitetsStatus).isEqualTo(fraStatus.name)
+    }
+
+    @Test
+    fun `utløpt samtykke uten aktivitetskort skal ikke endre noe`() {
+        rapid.sendTestMessage(samtykkeUtløptMelding("00000000006", UUID.randomUUID()))
+
+        assertThat(testRepository.hentAlleRekrutteringsbistandStillinger()).isEmpty()
+        assertThat(rapid.inspektør.size).isZero()
+    }
+
+    @Test
+    fun `utløpt samtykke uten aktørId skal feile og ikke endre aktivitetskort`() {
+        val fnr = "00000000006"
+        val stillingId = UUID.randomUUID()
+        opprettDeltStilling(fnr, stillingId)
+        val utenAktørId = (jacksonObjectMapper().readTree(samtykkeUtløptMelding(fnr, stillingId)) as ObjectNode)
+            .apply { remove("aktørId") }
+            .toString()
+
+        assertThatThrownBy { rapid.sendTestMessage(utenAktørId) }
+
+        val hendelser = testRepository.hentAlleRekrutteringsbistandStillinger()
+        assertThat(hendelser).hasSize(1)
+        assertThat(hendelser.single().aktivitetsStatus).isEqualTo(AktivitetsStatus.FORSLAG.name)
+    }
+
     @Test
     fun `registrert fått jobben skal flytte aktivitetskort til fullført når kandidat har svart ja`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         val navIdent = "Z123456"
 
@@ -362,7 +503,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `registrert fått jobben skal vente når fødselsnummerbehov allerede er lagt på`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId, AktivitetsStatus.GJENNOMFORES)
 
@@ -380,7 +521,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `registrert fått jobben skal ikke endre status når kandidat har svart nei`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         val navIdent = "Z123456"
 
@@ -415,7 +556,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `registrert fått jobben skal ikke endre status før kandidaten har svart ja`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId)
 
@@ -436,9 +577,9 @@ class RekrutteringsbistandStillingDelingAvCvTest {
     fun `lukket kandidatliste skal fullføre bare kandidater som har svart ja`() {
         val stillingId = UUID.randomUUID()
         val navIdent = "Z999999"
-        val kandidatSomHarSvartJa = "01010012345"
-        val kandidatSomHarSvartNei = "02020012345"
-        val kandidatSomFikkJobben = "03030012345"
+        val kandidatSomHarSvartJa = "00000000006"
+        val kandidatSomHarSvartNei = "00000000008"
+        val kandidatSomFikkJobben = "00000000009"
         val aktørIdJa = "1000000000001"
         val aktørIdNei = "1000000000002"
         val aktørIdFikkJobben = "1000000000003"
@@ -502,12 +643,12 @@ class RekrutteringsbistandStillingDelingAvCvTest {
     @Test
     fun `lukket kandidatliste skal fullføre flere kandidater samlet og være idempotent`() {
         val stillingId = UUID.randomUUID()
-        val fnr1 = "01010012345"
-        val fnr2 = "02020012345"
+        val fnr1 = "00000000006"
+        val fnr2 = "00000000008"
         val aktørId1 = "1000000000001"
         val aktørId2 = "1000000000002"
         val aktørIdUtenKort = "1000000000003"
-        val fødselsnumre = mapOf(aktørId1 to fnr1, aktørId2 to fnr2, aktørIdUtenKort to "03030012345")
+        val fødselsnumre = mapOf(aktørId1 to fnr1, aktørId2 to fnr2, aktørIdUtenKort to "00000000009")
 
         listOf(fnr1, fnr2).forEach { fnr ->
             opprettDeltStilling(fnr, stillingId, AktivitetsStatus.GJENNOMFORES)
@@ -552,7 +693,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `lukket kandidatliste skal vente når fødselsnummerliste allerede er etterspurt`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId, AktivitetsStatus.GJENNOMFORES)
 
@@ -608,7 +749,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `selvbetjent samtykke gitt skal opprette aktivitetskort i gjennomføres`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         val før = ZonedDateTime.now()
 
@@ -635,17 +776,23 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             assertThat(etikett["tekst"].asString()).isEqualTo("Venter på å bli kontaktet")
             assertThat(etikett["sentiment"].asString()).isEqualTo("POSITIVE")
 
-            val handling = jacksonObjectMapper().readTree(handlinger).single()
-            assertThat(handling["tekst"].asString()).isEqualTo(DeleCvMedArbeidsgiverType.handlingTittel)
-            assertThat(handling["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og status på samtykke")
-            assertThat(handling["url"].asString()).isEqualTo("http://url/stilling/$stillingId")
-            assertThat(handling["lenkeType"].asString()).isEqualTo("FELLES")
+            val handlingNoder = jacksonObjectMapper().readTree(handlinger).toList()
+            assertThat(handlingNoder).hasSize(2)
+            assertThat(handlingNoder.map { it["lenkeType"].asString() }).containsExactlyInAnyOrder("EKSTERN", "INTERN")
+            handlingNoder.forEach {
+                assertThat(it["tekst"].asString()).isEqualTo(DeleCvMedArbeidsgiverType.handlingTittel)
+                assertThat(it["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og status på samtykke")
+            }
+            assertThat(handlingNoder.single { it["lenkeType"].asString() == "EKSTERN" }["url"].asString())
+                .isEqualTo("http://url/stilling/$stillingId")
+            assertThat(handlingNoder.single { it["lenkeType"].asString() == "INTERN" }["url"].asString())
+                .isEqualTo("http://url/veileder/stilling/$stillingId")
         }
     }
 
     @Test
     fun `selvbetjent samtykke gitt for samme kandidat og stilling skal ignoreres`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
 
         rapid.sendTestMessage(selvbetjentSamtykkeGittMelding(fnr = fnr, stillingId = stillingId))
@@ -659,7 +806,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `selvbetjent samtykke gitt skal flytte eksisterende aktivitetskort fra veileder til gjennomføres`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId)
 
@@ -675,9 +822,14 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             val etikett = jacksonObjectMapper().readTree(etiketter).single()
             assertThat(etikett["tekst"].asString()).isEqualTo("Venter på å bli kontaktet")
             assertThat(etikett["sentiment"].asString()).isEqualTo("POSITIVE")
-            val handling = jacksonObjectMapper().readTree(handlinger).single()
-            assertThat(handling["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og status på samtykke")
-            assertThat(handling["url"].asString()).isEqualTo("http://url/stilling/$stillingId")
+            val handlingNoder = jacksonObjectMapper().readTree(handlinger).toList()
+            assertThat(handlingNoder).hasSize(2)
+            assertThat(handlingNoder.map { it["lenkeType"].asString() }).containsExactlyInAnyOrder("EKSTERN", "INTERN")
+            handlingNoder.forEach { assertThat(it["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og status på samtykke") }
+            assertThat(handlingNoder.single { it["lenkeType"].asString() == "EKSTERN" }["url"].asString())
+                .isEqualTo("http://url/stilling/$stillingId")
+            assertThat(handlingNoder.single { it["lenkeType"].asString() == "INTERN" }["url"].asString())
+                .isEqualTo("http://url/veileder/stilling/$stillingId")
         }
 
         rapid.sendTestMessage(selvbetjentSamtykkeGittMelding(fnr = fnr, stillingId = stillingId))
@@ -686,7 +838,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `selvbetjent samtykke gitt skal flytte avbrutt aktivitetskort til gjennomføres`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId, AktivitetsStatus.AVBRUTT)
 
@@ -705,7 +857,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
     @Test
     fun `selvbetjent samtykke gitt med ugyldige felter skal ikke opprette aktivitetskort`() {
         val gyldig = jacksonObjectMapper().readTree(
-            selvbetjentSamtykkeGittMelding(fnr = "01010012345", stillingId = UUID.randomUUID())
+            selvbetjentSamtykkeGittMelding(fnr = "00000000006", stillingId = UUID.randomUUID())
         ) as ObjectNode
 
         rapid.sendTestMessage(gyldig.deepCopy().put("stillingsId", "ikke-en-uuid").toString())
@@ -724,7 +876,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
         forventetAktivitetsStatus: AktivitetsStatus,
         forventetEndretAvType: EndretAvType,
     ) {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId)
 
@@ -754,7 +906,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `CV-delt skal publisere eget behov og oppdatere etiketten idempotent med samme status og veileder`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         val navIdent = "Z123456"
         opprettDeltStilling(fnr, stillingId)
@@ -791,7 +943,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `CV-delt skal bare oppdatere riktig kandidat og stilling med samtykke`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         val annenStilling = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId, AktivitetsStatus.GJENNOMFORES)
@@ -816,7 +968,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
 
     @Test
     fun `CV-delt skal ikke endre forslag eller avbrutte eller fullførte kort`() {
-        val fnr = "01010012345"
+        val fnr = "00000000006"
         listOf(AktivitetsStatus.FORSLAG, AktivitetsStatus.AVBRUTT, AktivitetsStatus.FULLFORT).forEach { status ->
             val stillingId = UUID.randomUUID()
             opprettDeltStilling(fnr, stillingId, status)
@@ -890,6 +1042,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
         stillingsTittel: String,
         forespurtAvIdent: String,
         svarfrist: ZonedDateTime = ZonedDateTime.now().plusDays(7).truncatedTo(ChronoUnit.MILLIS),
+        forespurtTidspunkt: ZonedDateTime = ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS),
     ) = """
         {
             "@event_name": "samtykke-forespurt-om-deling-av-cv",
@@ -898,7 +1051,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             "stillingsTittel": "$stillingsTittel",
             "svarfrist": "$svarfrist",
             "forespurtAvIdent": "$forespurtAvIdent",
-            "forespurtTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
+            "forespurtTidspunkt": "$forespurtTidspunkt",
             "stillingsinfo": {
               "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
               "stillingsid": "$stillingId",
@@ -1054,6 +1207,29 @@ class RekrutteringsbistandStillingDelingAvCvTest {
               "antallStillinger": 1,
               "organisasjonsnummer": "936337651",
               "stillingensPubliseringstidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}"
+            }
+        }
+    """.trimIndent()
+
+    private fun samtykkeUtløptMelding(
+        fnr: String,
+        stillingId: UUID,
+    ) = """
+        {
+            "@event_name": "samtykke-til-deling-av-cv-utlopt",
+            "stillingsId": "$stillingId",
+            "fnr": "$fnr",
+            "aktørId": "1234567890123",
+            "stillingsinfo": {
+              "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
+              "stillingsid": "$stillingId",
+              "eier": {
+                "navident": "Z012334",
+                "navn": "F_Z012334 E_Z012334",
+                "navKontorEnhetId": "0300"
+              },
+              "stillingskategori": "STILLING",
+              "rekrutteringstreffId": null
             }
         }
     """.trimIndent()

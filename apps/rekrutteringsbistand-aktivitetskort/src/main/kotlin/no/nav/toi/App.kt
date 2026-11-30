@@ -140,6 +140,7 @@ fun main() {
             DatabaseConfig(env),
             env.variable("MIN_SIDE_REKRUTTERINGSTREFF_URL"),
             env.variable("MIN_SIDE_STILLING_URL"),
+            env.variable("VEILEDER_STILLING_URL")
         ),
         producer = KafkaProducer(producerConfig(env)),
         consumer = KafkaConsumer(consumerConfig(env)),
