@@ -474,8 +474,7 @@ class Repository(
                 WHERE (siste_aktivitetskort.aktivitets_status IS DISTINCT FROM ?
                    OR siste_aktivitetskort.endret_av IS DISTINCT FROM ?
                    OR siste_aktivitetskort.endret_av_type IS DISTINCT FROM ?
-                   ${if (etiketter != null) "OR siste_aktivitetskort.etiketter::jsonb IS DISTINCT FROM ?::jsonb" else ""})
-                   OR siste_aktivitetskort.endret_av_type IS DISTINCT FROM ?
+                   ${if (etiketter != null) "OR siste_aktivitetskort.etiketter::jsonb IS DISTINCT FROM ?::jsonb" else ""}
                    ${if (detaljer == null) "" else "OR siste_aktivitetskort.detaljer::jsonb IS DISTINCT FROM ?::jsonb"})
                 """.trimIndent() + if (forventetSisteAktivitetsstatus != null) {
                     " AND siste_aktivitetskort.aktivitets_status = ANY(?)"
@@ -700,7 +699,7 @@ class Repository(
             DeleCvMedArbeidsgiverType.handlingSubtekst,
             "$veilederStillingUrl/$stillingId",
             LenkeType.INTERN,
-        ))
+        )
     )
 
     private val forespurtDeltStillingEtiketter =
