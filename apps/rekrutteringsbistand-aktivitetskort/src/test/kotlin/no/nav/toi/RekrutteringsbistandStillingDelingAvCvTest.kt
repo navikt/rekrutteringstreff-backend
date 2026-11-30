@@ -340,6 +340,8 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             endretAvType = EndretAvType.PERSONBRUKERIDENT,
         )
 
+        Thread.sleep(2)
+
         rapid.sendTestMessage(
             samtykkeTrukketMelding(
                 fnr = fnr,
@@ -880,6 +882,8 @@ class RekrutteringsbistandStillingDelingAvCvTest {
         val fnr = "00000000006"
         val stillingId = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId)
+
+        Thread.sleep(2)
 
         rapid.sendTestMessage(
             samtykkeBesvartMelding(
