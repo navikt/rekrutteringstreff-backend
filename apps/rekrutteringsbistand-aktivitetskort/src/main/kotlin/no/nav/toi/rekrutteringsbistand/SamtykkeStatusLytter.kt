@@ -160,7 +160,7 @@ private object SamtykkeTrukketHendelse : SamtykkeStatusHendelse {
         IdentType.valueOf(packet["trukketAvIdentType"].asString()).tilEndretAvType()
 
     override fun etiketter(packet: JsonMessage) =
-        emptyList<AktivitetskortEtikett>()
+        listOf(AktivitetskortEtikett("samtykke til deling av CV er trukket", Sentiment.NEGATIVE))
 }
 
 private object SamtykkeSvarfristUtløptHendelse : SamtykkeStatusHendelse {
