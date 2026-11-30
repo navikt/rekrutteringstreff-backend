@@ -49,7 +49,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
     private val rapid = TestRapid()
     private val databaseConfig = DatabaseConfig(localEnv, meterRegistry)
     private val testRepository = TestRepository(databaseConfig)
-    private val repository = Repository(databaseConfig, "http://url", "http://url/stilling")
+    private val repository = Repository(databaseConfig, "http://url", "http://url/stilling", "http://url/veileder/stilling")
     private val app = App(
         port = appPort,
         rapidsConnection = rapid,
@@ -169,8 +169,10 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             assertThat(detaljer).isEqualToIgnoringWhitespace("[{\"label\":\"Svarfrist\",\"verdi\":\"09.\u00A0desember\u00A02026\"}]")
             val etikett = jacksonObjectMapper().readTree(etiketter).single()
             assertThat(etikett["tekst"].asString()).isEqualTo("Venter på svar fra deg")
-            val handling = jacksonObjectMapper().readTree(handlinger).single()
-            assertThat(handling["subtekst"].asString()).isEqualTo(DeleCvMedArbeidsgiverType.handlingSubtekst)
+            val handlingNoder = jacksonObjectMapper().readTree(handlinger).toList()
+            assertThat(handlingNoder).hasSize(2)
+            assertThat(handlingNoder.map { it["lenkeType"].asString() }).containsExactlyInAnyOrder("EKSTERN", "INTERN")
+            handlingNoder.forEach { assertThat(it["subtekst"].asString()).isEqualTo(DeleCvMedArbeidsgiverType.handlingSubtekst) }
         }
         assertThat(rapid.inspektør.size).isZero()
     }
@@ -784,11 +786,17 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             assertThat(etikett["tekst"].asString()).isEqualTo("Venter på å bli kontaktet")
             assertThat(etikett["sentiment"].asString()).isEqualTo("POSITIVE")
 
-            val handling = jacksonObjectMapper().readTree(handlinger).single()
-            assertThat(handling["tekst"].asString()).isEqualTo(DeleCvMedArbeidsgiverType.handlingTittel)
-            assertThat(handling["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og status på samtykke")
-            assertThat(handling["url"].asString()).isEqualTo("http://url/stilling/$stillingId")
-            assertThat(handling["lenkeType"].asString()).isEqualTo("FELLES")
+            val handlingNoder = jacksonObjectMapper().readTree(handlinger).toList()
+            assertThat(handlingNoder).hasSize(2)
+            assertThat(handlingNoder.map { it["lenkeType"].asString() }).containsExactlyInAnyOrder("EKSTERN", "INTERN")
+            handlingNoder.forEach {
+                assertThat(it["tekst"].asString()).isEqualTo(DeleCvMedArbeidsgiverType.handlingTittel)
+                assertThat(it["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og status på samtykke")
+            }
+            assertThat(handlingNoder.single { it["lenkeType"].asString() == "EKSTERN" }["url"].asString())
+                .isEqualTo("http://url/stilling/$stillingId")
+            assertThat(handlingNoder.single { it["lenkeType"].asString() == "INTERN" }["url"].asString())
+                .isEqualTo("http://url/veileder/stilling/$stillingId")
         }
     }
 
@@ -824,9 +832,14 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             val etikett = jacksonObjectMapper().readTree(etiketter).single()
             assertThat(etikett["tekst"].asString()).isEqualTo("Venter på å bli kontaktet")
             assertThat(etikett["sentiment"].asString()).isEqualTo("POSITIVE")
-            val handling = jacksonObjectMapper().readTree(handlinger).single()
-            assertThat(handling["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og status på samtykke")
-            assertThat(handling["url"].asString()).isEqualTo("http://url/stilling/$stillingId")
+            val handlingNoder = jacksonObjectMapper().readTree(handlinger).toList()
+            assertThat(handlingNoder).hasSize(2)
+            assertThat(handlingNoder.map { it["lenkeType"].asString() }).containsExactlyInAnyOrder("EKSTERN", "INTERN")
+            handlingNoder.forEach { assertThat(it["subtekst"].asString()).isEqualTo("Sjekk ut stillingen og status på samtykke") }
+            assertThat(handlingNoder.single { it["lenkeType"].asString() == "EKSTERN" }["url"].asString())
+                .isEqualTo("http://url/stilling/$stillingId")
+            assertThat(handlingNoder.single { it["lenkeType"].asString() == "INTERN" }["url"].asString())
+                .isEqualTo("http://url/veileder/stilling/$stillingId")
         }
 
         rapid.sendTestMessage(selvbetjentSamtykkeGittMelding(fnr = fnr, stillingId = stillingId))

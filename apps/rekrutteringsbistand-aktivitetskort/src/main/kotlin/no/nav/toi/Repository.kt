@@ -5,7 +5,6 @@ import no.nav.arbeidsgiver.toi.logging.log
 import no.nav.toi.aktivitetskort.*
 import no.nav.toi.rekrutteringsbistand.formaterSvarfrist
 import org.flywaydb.core.Flyway
-import java.sql.ResultSet
 import java.sql.Statement
 import java.sql.Timestamp
 import java.sql.Types.VARCHAR
@@ -14,7 +13,12 @@ import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.util.*
 
-class Repository(databaseConfig: DatabaseConfig, private val minsideRekrutteringstreffUrl: String, private val minsideStillingUrl: String) {
+class Repository(
+    databaseConfig: DatabaseConfig,
+    private val minsideRekrutteringstreffUrl: String,
+    private val minsideStillingUrl: String,
+    private val veilederStillingUrl: String
+) {
     private val dataSource = databaseConfig.lagDatasource()
     private val teamLog = TeamLogLogger.teamlog(log)
 
@@ -596,7 +600,13 @@ class Repository(databaseConfig: DatabaseConfig, private val minsideRekruttering
             DeleCvMedArbeidsgiverType.handlingTittel,
             "Sjekk ut stillingen og status på samtykke",
             "$minsideStillingUrl/$stillingId",
-            LenkeType.FELLES
+            LenkeType.EKSTERN
+        ),
+        AktivitetskortHandling(
+            DeleCvMedArbeidsgiverType.handlingTittel,
+            "Sjekk ut stillingen og status på samtykke",
+            "$veilederStillingUrl/$stillingId",
+            LenkeType.INTERN
         )
     )
 
@@ -678,7 +688,13 @@ class Repository(databaseConfig: DatabaseConfig, private val minsideRekruttering
             DeleCvMedArbeidsgiverType.handlingTittel,
             DeleCvMedArbeidsgiverType.handlingSubtekst,
             "$minsideStillingUrl/$stillingId",
-            LenkeType.FELLES,
+            LenkeType.EKSTERN,
+        ),
+        AktivitetskortHandling(
+            DeleCvMedArbeidsgiverType.handlingTittel,
+            DeleCvMedArbeidsgiverType.handlingSubtekst,
+            "$veilederStillingUrl/$stillingId",
+            LenkeType.INTERN,
         )
     )
 

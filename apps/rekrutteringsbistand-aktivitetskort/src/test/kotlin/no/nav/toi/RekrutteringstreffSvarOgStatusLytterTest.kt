@@ -46,7 +46,7 @@ class RekrutteringstreffSvarOgStatusLytterTest {
     private val rapid = TestRapid()
     private val databaseConfig = DatabaseConfig(localEnv, meterRegistry)
     private val testRepository = TestRepository(databaseConfig)
-    private val repository = Repository(databaseConfig, "http://url", "http://url/stilling")
+    private val repository = Repository(databaseConfig, "http://url", "http://url/stilling", "http://url/veileder/stilling")
     private val app = App(
         port = appPort,
         rapidsConnection = rapid,

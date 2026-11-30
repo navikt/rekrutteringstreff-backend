@@ -49,7 +49,7 @@ class RekrutteringstreffInvitasjonTest {
     private val app = App(
         port = appPort,
         rapidsConnection = rapid,
-        repository = Repository(databaseConfig, "http://url", "http://url/stilling"),
+        repository = Repository(databaseConfig, "http://url", "http://url/stilling", "http://url/veileder/stilling"),
         dabAktivitetskortTopic = "topic",
         producer = MockProducer(),
         consumer = MockConsumer(StrategyType.EARLIEST.toString()),

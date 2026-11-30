@@ -21,7 +21,7 @@ jobs:
     uses: ./.github/workflows/deploy-template.yaml
     with:
       app_name: ${{ github.workflow }}
-      deploy_dev_branch: refs/heads/samtykke_cv_deling_skal_kunne_tilbake_til_forslag
+      deploy_dev_branch: refs/heads/legg_til_veileder_handling_i_kort
     permissions:
       contents: read
       id-token: write
