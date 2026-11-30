@@ -112,7 +112,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             assertThat(this[0].detaljer).isEqualToIgnoringWhitespace( expectedDetaljer)
             assertThat(this[0].aktivitetskortId).isEqualTo(inspektør.message(0)["aktivitetskortuuid"].asString().toUUID())
             assertThat(this[0].aktivitetsStatus).isEqualTo(AktivitetsStatus.FORSLAG.name)
-            assertEtikett(this[0], "Venter svar fra deg", "NEUTRAL")
+            assertEtikett(this[0], "Venter på svar fra deg", "NEUTRAL")
             assertThat(this[0].aktivitetsType).isEqualTo(DeleCvMedArbeidsgiverType.dbType)
             assertThat(this[0].opprettetAv).isEqualTo(opprettetAv)
             assertThat(this[0].opprettetAvType).isEqualTo(EndretAvType.NAVIDENT.name)
