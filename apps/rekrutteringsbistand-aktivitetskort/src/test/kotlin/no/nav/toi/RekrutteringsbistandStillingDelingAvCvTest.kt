@@ -357,7 +357,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             assertThat(hendelse.aktivitetsStatus).isEqualTo(AktivitetsStatus.AVBRUTT.name)
             assertThat(hendelse.opprettetAv).isEqualTo(navIdent)
             assertThat(hendelse.opprettetAvType).isEqualTo(EndretAvType.NAVIDENT.name)
-            assertThat(hendelse.etiketter).isEqualTo("[]")
+            assertThat(hendelse.etiketter).isEqualTo("[{\"tekst\":\"samtykke til deling av CV er trukket\",\"sentiment\":\"NEGATIVE\"}]")
         }
     }
 
@@ -1097,36 +1097,40 @@ class RekrutteringsbistandStillingDelingAvCvTest {
         forespurtAvIdent: String,
         svarfrist: ZonedDateTime = ZonedDateTime.now().plusDays(7).truncatedTo(ChronoUnit.MILLIS),
         forespurtTidspunkt: ZonedDateTime = ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS),
-    ) = """
-        {
-            "@event_name": "samtykke-forespurt-om-deling-av-cv",
-            "fnr": "$fnr",
-            "stillingsId": "$stillingId",
-            "stillingsTittel": "$stillingsTittel",
-            "svarfrist": "$svarfrist",
-            "forespurtAvIdent": "$forespurtAvIdent",
-            "forespurtTidspunkt": "$forespurtTidspunkt",
-            "stillingsinfo": {
-              "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
-              "stillingsid": "$stillingId",
-              "eier": {
-                "navident": "$forespurtAvIdent",
-                "navn": "F_$forespurtAvIdent E_$forespurtAvIdent",
-                "navKontorEnhetId": "0300"
-              },
-              "stillingskategori": "STILLING",
-              "rekrutteringstreffId": null
-            },
-            "stilling": {
-              "stillingstittel": "Jobbanalytiker",
-              "erDirektemeldt": true,
-              "stillingOpprettetTidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}",
-              "antallStillinger": 1,
-              "organisasjonsnummer": "936337651",
-              "stillingensPubliseringstidspunkt": "${ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)}"
+    ): String {
+        Thread.sleep(2)
+        val now = ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS)
+        return """
+            {
+                "@event_name": "samtykke-forespurt-om-deling-av-cv",
+                "fnr": "$fnr",
+                "stillingsId": "$stillingId",
+                "stillingsTittel": "$stillingsTittel",
+                "svarfrist": "$svarfrist",
+                "forespurtAvIdent": "$forespurtAvIdent",
+                "forespurtTidspunkt": "$forespurtTidspunkt",
+                "stillingsinfo": {
+                  "stillingsinfoid": "3a436047-7886-4b97-b2b3-a780554a9bcd",
+                  "stillingsid": "$stillingId",
+                  "eier": {
+                    "navident": "$forespurtAvIdent",
+                    "navn": "F_$forespurtAvIdent E_$forespurtAvIdent",
+                    "navKontorEnhetId": "0300"
+                  },
+                  "stillingskategori": "STILLING",
+                  "rekrutteringstreffId": null
+                },
+                "stilling": {
+                  "stillingstittel": "Jobbanalytiker",
+                  "erDirektemeldt": true,
+                  "stillingOpprettetTidspunkt": "$now",
+                  "antallStillinger": 1,
+                  "organisasjonsnummer": "936337651",
+                  "stillingensPubliseringstidspunkt": "$now"
+                }
             }
-        }
-    """.trimIndent()
+        """.trimIndent()
+    }
 
     private fun samtykkeBesvartMelding(
         fnr: String,
