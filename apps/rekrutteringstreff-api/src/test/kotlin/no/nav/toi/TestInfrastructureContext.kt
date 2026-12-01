@@ -10,7 +10,7 @@ import no.nav.toi.rekrutteringstreff.tilgangsstyring.ModiaKlient
 import no.nav.toi.ubruktPortnrFra10000.ubruktPortnr
 import javax.sql.DataSource
 
-class TestInfrastructureContext(
+open class TestInfrastructureContext(
     override val dataSource: DataSource,
     override val workOpPilotkontorer: List<String> = listOf("1234"),
     modiaKlient: ModiaKlient? = null,

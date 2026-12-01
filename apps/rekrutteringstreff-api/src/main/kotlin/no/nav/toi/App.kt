@@ -91,10 +91,13 @@ class App(
 
     fun close() {
         log.info("Shutting down application")
-        ctx.stopSchedulere()
-        if (::javalin.isInitialized) javalin.stop()
-        ctx.rapidsConnection.stop()
-        (ctx.dataSource as? HikariDataSource)?.close()
+        try {
+            ctx.stopSchedulere()
+            if (::javalin.isInitialized) javalin.stop()
+            ctx.stoppRapidsConnectionHvisOpprettet()
+        } finally {
+            (ctx.dataSource as? HikariDataSource)?.close()
+        }
         log.info("Application shutdown complete")
     }
 }
@@ -103,7 +106,11 @@ fun main() {
     val ctx = ApplicationContext()
     val app = App(ctx)
     Runtime.getRuntime().addShutdownHook(Thread { app.close() })
-    app.start()
+    try {
+        app.start()
+    } catch (_: JvmAvslutterUnderOppstartException) {
+        // Podden fikk SIGTERM under oppstart. Det er allerede logget på info-nivå, og shutdown hooken lukker resten.
+    }
 }
 
 
