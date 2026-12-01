@@ -1,5 +1,6 @@
 package no.nav.toi
 
+import com.github.navikt.tbd_libs.rapids_and_rivers_api.RapidsConnection
 import no.nav.arbeidsgiver.toi.logging.log
 import no.nav.toi.arbeidsgiver.ArbeidsgiverController
 import no.nav.toi.arbeidsgiver.ArbeidsgiverRepository
@@ -58,7 +59,11 @@ import no.nav.toi.treffgjennomføring.RegistreringerRepository
 class ApplicationContext(val infra: InfrastructureContext = InfrastructureContext()) {
 
     val dataSource get() = infra.dataSource
-    val rapidsConnection get() = infra.rapidsConnection
+
+    // Holdes som Lazy slik at avslutning kan sjekke om rapiden er tatt i bruk uten å opprette den.
+    private val rapidsConnectionLazy = lazy { infra.rapidsConnection }
+    val rapidsConnection: RapidsConnection by rapidsConnectionLazy
+
     val authConfigs get() = infra.authConfigs
     val httpClient get() = infra.httpClient
     val openAiProperties get() = infra.openAiProperties
@@ -178,38 +183,45 @@ class ApplicationContext(val infra: InfrastructureContext = InfrastructureContex
     val treffgjennomføringController = TreffgjennomføringController(treffgjennomføringService, møteplanService, matchingService, oppmøteService, eierService)
     val oppfølgingController = OppfølgingController(oppfølgingService, eierService)
 
-    val jobbsøkerhendelserScheduler by lazy {
+    // Schedulerne holdes som Lazy slik at avslutning bare stopper de som faktisk er opprettet.
+    private val jobbsøkerhendelserScheduler = lazy {
         JobbsøkerhendelserScheduler(
             dataSource = infra.dataSource,
             aktivitetskortRepository = aktivitetskortRepository,
             rekrutteringstreffRepository = rekrutteringstreffRepository,
-            rapidsConnection = infra.rapidsConnection,
+            rapidsConnection = rapidsConnection,
             objectMapper = JacksonConfig.mapper,
             leaderElection = infra.leaderElection,
         )
     }
-    val synlighetsBehovScheduler by lazy {
+    private val synlighetsBehovScheduler = lazy {
         SynlighetsBehovScheduler(
             jobbsøkerService = jobbsøkerService,
-            rapidsConnection = infra.rapidsConnection,
+            rapidsConnection = rapidsConnection,
             leaderElection = infra.leaderElection,
         )
     }
-    val rekrutteringstreffOpprydningScheduler by lazy {
+    private val rekrutteringstreffOpprydningScheduler = lazy {
         RekrutteringstreffOpprydningScheduler(
             kiLoggService = kiLoggService,
             rekrutteringstreffService = rekrutteringstreffService,
             leaderElection = infra.leaderElection,
         )
     }
-    val rekrutteringstreffScheduler by lazy {
+    private val rekrutteringstreffScheduler = lazy {
         RekrutteringstreffScheduler(rekrutteringstreffService, infra.leaderElection)
     }
+    private val schedulere: List<Lazy<Scheduler>> = listOf(
+        jobbsøkerhendelserScheduler,
+        synlighetsBehovScheduler,
+        rekrutteringstreffOpprydningScheduler,
+        rekrutteringstreffScheduler,
+    )
 
-    private val aktivitetskortFeilLytter by lazy { AktivitetskortFeilLytter(infra.rapidsConnection, jobbsøkerService) }
-    private val minsideVarselSvarLytter by lazy { MinsideVarselSvarLytter(infra.rapidsConnection, jobbsøkerService, JacksonConfig.mapper) }
-    private val synlighetsLytter by lazy { SynlighetsLytter(infra.rapidsConnection, jobbsøkerService) }
-    private val synlighetsBehovLytter by lazy { SynlighetsBehovLytter(infra.rapidsConnection, jobbsøkerService) }
+    private val aktivitetskortFeilLytter by lazy { AktivitetskortFeilLytter(rapidsConnection, jobbsøkerService) }
+    private val minsideVarselSvarLytter by lazy { MinsideVarselSvarLytter(rapidsConnection, jobbsøkerService, JacksonConfig.mapper) }
+    private val synlighetsLytter by lazy { SynlighetsLytter(rapidsConnection, jobbsøkerService) }
+    private val synlighetsBehovLytter by lazy { SynlighetsBehovLytter(rapidsConnection, jobbsøkerService) }
 
     fun registerLyttere() {
         aktivitetskortFeilLytter
@@ -220,16 +232,16 @@ class ApplicationContext(val infra: InfrastructureContext = InfrastructureContex
 
     fun startSchedulere() {
         log.info("Starting schedulers")
-        jobbsøkerhendelserScheduler.start()
-        synlighetsBehovScheduler.start()
-        rekrutteringstreffOpprydningScheduler.start()
-        rekrutteringstreffScheduler.start()
+        schedulere.forEach { it.value.start() }
     }
 
+    /** Stopper bare schedulere som er opprettet, slik at avslutning aldri oppretter schedulere eller rapid. */
     fun stopSchedulere() {
-        jobbsøkerhendelserScheduler.stop()
-        synlighetsBehovScheduler.stop()
-        rekrutteringstreffOpprydningScheduler.stop()
-        rekrutteringstreffScheduler.stop()
+        schedulere.filter { it.isInitialized() }.forEach { it.value.stop() }
+    }
+
+    /** Stopper rapiden bare hvis den er tatt i bruk, slik at avslutning aldri oppretter den. */
+    fun stoppRapidsConnectionHvisOpprettet() {
+        if (rapidsConnectionLazy.isInitialized()) rapidsConnection.stop()
     }
 }

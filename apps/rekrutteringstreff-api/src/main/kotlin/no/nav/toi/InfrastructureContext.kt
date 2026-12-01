@@ -3,6 +3,7 @@ package no.nav.toi
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.RapidsConnection
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import no.nav.arbeidsgiver.toi.logging.opprettRapidHvisJvmIkkeAvslutter
 import no.nav.helse.rapids_rivers.RapidApplication
 import no.nav.toi.formidling.KandidatKlient
 import no.nav.toi.formidling.StillingKlient
@@ -47,7 +48,8 @@ open class InfrastructureContext(
     }
 
     open val rapidsConnection: RapidsConnection by lazy {
-        RapidApplication.create(env, builder = { withHttpPort(9000) })
+        opprettRapidHvisJvmIkkeAvslutter { RapidApplication.create(env, builder = { withHttpPort(9000) }) }
+            ?: throw JvmAvslutterUnderOppstartException()
     }
 
     open val authConfigs: List<AuthenticationConfiguration> by lazy {
@@ -149,3 +151,9 @@ open class InfrastructureContext(
         )
     }
 }
+
+/**
+ * Kastes når rapiden ikke kan opprettes fordi JVM-en allerede avslutter. Fanges i main slik at oppstarten
+ * avbrytes uten å logge en feil. Shutdown hooken lukker det som allerede er startet.
+ */
+class JvmAvslutterUnderOppstartException : RuntimeException("JVM-en avslutter allerede, så appen startes ikke")
