@@ -20,11 +20,11 @@ val postgresVersion = "42.7.5"
 val hikariVersion = "7.1.0"
 val testContainerVersion = "2.0.5"
 val swaggerParserVersion = "2.1.49"
-val nimbusVersion = "10.10"
+val nimbusVersion = "10.11"
 val wiremockVersion = "3.13.2"
-val jacksonVersion = "3.2.4"
+val jacksonVersion = "3.3.0"
 // Jackson 2 kommer kun transitivt (auth0, javalin-openapi, kapt). Løftes til nyeste patch.
-val jackson2Version = "2.22.4"
+val jackson2Version = "2.23.0"
 val opentelemetryLogbackMdcVersion = "2.28.1-alpha" // Følg agentversjonen til Nais
 
 dependencies {
