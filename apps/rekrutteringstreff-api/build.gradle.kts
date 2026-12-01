@@ -21,7 +21,7 @@ val jacksonVersion = "3.3.0"
 // Jackson 2 kommer kun transitivt (auth0, javalin-openapi, kapt). Løftes til nyeste patch.
 val jackson2Version = "2.23.0"
 val resilience4jVersion = "2.4.0"
-val navCommonVersion = "4.2026.11.25_00.10-dc0fdbb558ad"
+val navCommonVersion = "4.2026.11.29_12.57-7f1daee548c3"
 val openTelemetryVersion = "1.68.0" // Følg SDK-versjonen til Nais-agenten, se https://doc.nais.io/observability/reference/auto-config/
 val opentelemetryLogbackMdcVersion = "2.28.1-alpha" // Følg agentversjonen til Nais
 val openTelemetryAnnotationsVersion = "2.34.0" // Følg agentversjonen til Nais
