@@ -8,18 +8,18 @@ application {
 }
 
 val flywayVersion = "13.13.0"
-val postgresVersion = "42.7.14"
+val postgresVersion = "42.7.15"
 val hikariVersion = "7.1.0"
 val testContainerVersion = "2.0.5"
 val javalinVersion = "7.3.0"
 val micrometerVersion = "1.18.0"
-val jackson2Version = "2.22.4"
+val jackson2Version = "2.23.0"
 val opentelemetryLogbackMdcVersion = "2.26.0-alpha"
 val openTelemetryAnnotationsVersion = "2.34.0"
 
 dependencies {
     implementation(project(":technical-libs:logging"))
-    implementation("tools.jackson.module:jackson-module-kotlin:3.2.4")
+    implementation("tools.jackson.module:jackson-module-kotlin:3.3.0")
     // Align Jackson 2 retained transitively through Auth0.
     implementation(platform("com.fasterxml.jackson:jackson-bom:$jackson2Version"))
     implementation("io.javalin:javalin:${javalinVersion}")
