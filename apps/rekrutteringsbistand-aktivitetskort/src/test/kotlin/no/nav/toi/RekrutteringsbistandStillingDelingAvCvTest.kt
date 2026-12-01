@@ -996,7 +996,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
         val stillingId = UUID.randomUUID()
         val annenStilling = UUID.randomUUID()
         opprettDeltStilling(fnr, stillingId, AktivitetsStatus.GJENNOMFORES)
-        opprettDeltStilling("02020012345", stillingId, AktivitetsStatus.GJENNOMFORES)
+        opprettDeltStilling("00000000007", stillingId, AktivitetsStatus.GJENNOMFORES)
         opprettDeltStilling(fnr, annenStilling, AktivitetsStatus.GJENNOMFORES)
         val før = testRepository.hentAlleRekrutteringsbistandStillinger()
 
@@ -1004,7 +1004,7 @@ class RekrutteringsbistandStillingDelingAvCvTest {
             cvDeltMelding(
                 stillingId,
                 kandidater = listOf("1000000000001", "1000000000003"),
-                fodselsnummerliste = mapOf("1000000000001" to fnr, "1000000000003" to "03030012345"),
+                fodselsnummerliste = mapOf("1000000000001" to fnr, "1000000000003" to "00000000008"),
             )
         )
 
