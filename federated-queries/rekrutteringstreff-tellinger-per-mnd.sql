@@ -52,7 +52,7 @@ FROM
                                 AND f.slettet_tidspunkt IS NULL
          GROUP BY t.maaned
      )
-SELECT to_char(tm.maaned, 'YYYY-MM')                     AS maaned,
+SELECT tm.maaned                                        AS maaned,
        tm.antall_treff,
        coalesce(jm.antall_svart_ja, 0)                   AS antall_svart_ja,
        coalesce(am.antall_arbeidsgivere, 0)              AS antall_arbeidsgivere,
