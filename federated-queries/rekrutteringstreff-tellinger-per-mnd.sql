@@ -19,15 +19,18 @@ FROM
                     FROM formidling f
                     WHERE f.arbeidsgiver_id = ag.arbeidsgiver_id
                       AND f.slettet_tidspunkt IS NULL
-                ) AS har_rekruttert
+                ) AS har_rekruttert,
+                ab.antall
          FROM treff t
                   JOIN arbeidsgiver ag ON ag.rekrutteringstreff_id = t.rekrutteringstreff_id
+                  LEFT JOIN arbeidsgivers_behov ab ON ab.arbeidsgiver_id = ag.arbeidsgiver_id
          WHERE ag.status = 'AKTIV'
      ),
      arbeidsgivere_per_maaned AS (
          SELECT maaned,
                 count(*)                               AS antall_arbeidsgivere,
-                count(*) FILTER (WHERE har_rekruttert) AS antall_arbeidsgivere_som_har_rekruttert
+                count(*) FILTER (WHERE har_rekruttert) AS antall_arbeidsgivere_som_har_rekruttert,
+                sum(antall)                            AS antall_stillinger_anslagsvis
          FROM deltakende_arbeidsgiver
          GROUP BY maaned
      ),
@@ -55,8 +58,11 @@ SELECT to_char(tm.maaned, 'YYYY-MM')                     AS maaned,
        coalesce(am.antall_arbeidsgivere, 0)              AS antall_arbeidsgivere,
        coalesce(am.antall_arbeidsgivere_som_har_rekruttert, 0)         AS antall_arbeidsgivere_som_har_rekruttert,
        round(100.0 * am.antall_arbeidsgivere_som_har_rekruttert
-                 / nullif(am.antall_arbeidsgivere, 0), 1)    AS andel_prosent,
+                 / nullif(am.antall_arbeidsgivere, 0), 1)    AS andel_arbeidsgivere_som_har_rekruttert,
        tm.antall_ansettelser,
+       coalesce(am.antall_stillinger_anslagsvis, 0)      AS antall_stillinger_anslagsvis,
+       round(100.0 * tm.antall_ansettelser
+                 / nullif(am.antall_stillinger_anslagsvis, 0), 1)    AS andel_ansettelser_ift_antall_stillinger,
        (tm.siste_formidling AT TIME ZONE 'Europe/Oslo')::date AS siste_formidling_dato
 FROM treff_per_maaned tm
          LEFT JOIN arbeidsgivere_per_maaned am ON am.maaned = tm.maaned
