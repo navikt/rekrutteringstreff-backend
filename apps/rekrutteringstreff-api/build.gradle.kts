@@ -59,7 +59,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql:$testContainerVersion")
     testImplementation("no.nav.security:mock-oauth2-server:$mockOAuth2ServerVersion")
     testImplementation("org.wiremock:wiremock-standalone:$wiremockVersion")
-    testImplementation("io.mockk:mockk:1.14.12")
+    testImplementation("io.mockk:mockk:1.14.13")
     testImplementation("io.kotest:kotest-assertions-json-jvm:$kotestVersion")
 }
 
