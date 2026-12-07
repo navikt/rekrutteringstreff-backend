@@ -1,109 +1,93 @@
 # Dependabot og automerge i repoene til team Toi
 
-**Status:** Notat, ikke påbegynt. Arbeidet er uavhengig av [refaktoreringen av kandidat-api](https://github.com/navikt/rekrutteringsbistand-kandidat-api/blob/main/doc/planer/refaktorering/README.md) og kan gjøres når som helst.
+**Status:** Innført. Dependabot og automerge er satt opp i kandidatsok-api, kandidat-api, rekrutteringstreff-backend og toi-rapids-and-rivers. Notatet beskriver oppsettet og det som gjenstår.
 
-## Kort fortalt
+## Slik er det nå
 
-- kandidatsok-api har oppsettet, og kandidat-api får en kopi av det i steg 2d: `.github/dependabot.yml` og `.github/workflows/dependabot-automerge.yaml`.
-- Når flere repoer har kopien, kan automerge flyttes til en gjenbrukbar workflow i [`toi-github-actions-workflows`](https://github.com/navikt/toi-github-actions-workflows). `dependabot.yml` må fortsatt ligge i hvert repo.
-- Monorepoene `toi-rapids-and-rivers` og `rekrutteringstreff-backend` kan også få én `dependabot.yml` og én automerge-workflow hver. Det som er annerledes der, er deployen etter merge, versjonene i `buildSrc` og at appene har ulike versjoner av samme bibliotek.
+| Repo | Automerge | Deploy etter automerge |
+| --- | --- | --- |
+| rekrutteringsbistand-kandidatsok-api | Felles `dependabot-automerge-gradle.yaml@v20` | `deploy.yaml` |
+| rekrutteringsbistand-kandidat-api | Egen kopi i repoet | `deploy.yml` |
+| rekrutteringstreff-backend | Felles `dependabot-automerge-gradle.yaml@v20` | Alle 3 appene |
+| toi-rapids-and-rivers | Felles `dependabot-automerge-gradle.yaml@v20` | Alle 22 appene |
 
-## Slik er det i dag
+Alle repoene kjører Dependabot daglig. `dependabot.yml` må ligge i hvert repo, fordi GitHub bare leser den fra repoet selv. Malen ligger i `maler/dependabot-gradle.yml` i [`toi-github-actions-workflows`](https://github.com/navikt/toi-github-actions-workflows).
 
-| Repo | Dependabot | Automerge | Deploy |
-| --- | --- | --- | --- |
-| rekrutteringsbistand-kandidatsok-api | Ja | Ja | `deploy.yaml` med `build-and-deploy.yaml@v17` |
-| rekrutteringsbistand-kandidat-api | Kommer i steg 2d, kopi fra kandidatsok-api | Kommer, kopi | `deploy.yml` med `build-and-deploy.yaml@v17` |
-| toi-rapids-and-rivers | Nei | Nei | 22 apper med hver sin `deploy-<app>.yaml` og `deploy-toi-template.yaml`, i tillegg til workflows for topics |
-| rekrutteringstreff-backend | Nei | Nei | 3 apper med hver sin `deploy-<app>.yaml` og `deploy-template.yaml` |
+Automerge bygger PR-en med `./gradlew build`. Er alle oppdateringene patch eller minor, squash-merger den og starter deploy-workflowene med `gh workflow run`. Det må den gjøre selv, fordi en merge med `GITHUB_TOKEN` ikke utløser `on: push`. Major-oppdateringer merger vi manuelt.
 
-Automerge i kandidatsok-api bygger PR-en med `./gradlew build`. Er det patch eller minor, squash-merger den og starter deploy-workflowen med `gh workflow run`. Det må den gjøre selv, fordi en merge med `GITHUB_TOKEN` ikke utløser `on: push`.
-
-## Felles automerge i toi-github-actions-workflows
-
-- **Automerge som gjenbrukbar workflow.** Legg `dependabot-automerge.yaml` med `on: workflow_call` i `toi-github-actions-workflows`, med `java-version` og `deploy-workflow-filnavn` som inputs. Appene beholder en liten workflow med `on: pull_request` og de samme `permissions`, og kaller den felles workflowen. Den felles workflowen ser den samme `github.event.pull_request` som appen, så sjekkene av Dependabot-commiten virker som før.
-- **`dependabot.yml` må ligge i hvert repo.** GitHub leser den bare fra repoet selv. Vi legger en mal i README-en til `toi-github-actions-workflows` og kopierer den.
-- **Byggejobben forblir egen.** `build-java-gradlew.yaml` logger inn i Nais og pusher image. Det trenger ikke en PR fra Dependabot.
-- **Innføring.** Lag en ny versjon (v18) av `toi-github-actions-workflows`, bytt kandidatsok-api først og kandidat-api etterpå, og sjekk at neste PR fra Dependabot blir merget og deployet.
-
-Monorepoene trenger mer enn `deploy-workflow-filnavn`, se under. Den felles workflowen kan få egne inputs for dem, for eksempel mappa med apper og hvilke stier som er felles, eller monorepoene kan ha sin egen automerge.
+`rapids-and-rivers` har versjoner som `2026111908531795074794`. Dependabot leser hele tallet som major-versjon, så de PR-ene blir aldri automerget.
 
 ## Monorepoene
 
-### Én dependabot.yml per repo
+### dependabot.yml
 
-Begge monorepoene er ett Gradle-bygg med `apps:*` og `technical-libs:*` i `settings.gradle.kts`. Dependabot med `directory: "/"` finner da alle underprosjektene. GitHub Actions legges til som i dag:
+Begge monorepoene er ett Gradle-bygg med `apps:*` og `technical-libs:*` i `settings.gradle.kts`. Med `directory: "/"` finner Dependabot alle underprosjektene, `buildSrc/build.gradle.kts` og `gradle/libs.versions.toml`.
+
+Dependabot kan bare nå hoster som er deklarert under `registries` i `dependabot.yml`, også når registeret er åpent. Det holder ikke at registeret står i byggefilene. Uten `nav-speil` finner Dependabot ikke `rapids-and-rivers`. I toi-rapids-and-rivers trengs også `confluent` for `io.confluent:kafka-avro-serializer`.
 
 ```yaml
 version: 2
+registries:
+  nav-speil:
+    type: maven-repository
+    url: https://github-package-registry-mirror.gc.nav.no/cached/maven-release
 updates:
   - package-ecosystem: gradle
     directory: "/"
+    registries:
+      - nav-speil
     schedule:
-      interval: weekly
+      interval: daily
     groups:
       minor-og-patch:
+        patterns: ["*"]
         update-types: [minor, patch]
+      major:
+        patterns: ["*"]
+        update-types: [major]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: daily
 ```
 
-Vi foreslår `weekly` i monorepoene. Én PR kan deploye mange apper, og daglige oppdateringer gir daglige prod-deployer av alle Kafka-konsumentene.
+Se `.github/dependabot.yml` i repoene for hele oppsettet, med tidspunkt, cooldown, labels og `ignore`.
+
+### Versjonene i buildSrc
+
+Dependabot leser ikke convention-pluginene i `buildSrc/src/main/kotlin/*.gradle.kts`. Versjonene der ligger derfor i `gradle/libs.versions.toml`, og pluginene leser katalogen med `the<VersionCatalogsExtension>().named("libs")`. Dependabot lager PR-er for katalogen, for eksempel #283 og #284 i rekrutteringstreff-backend.
+
+Dependabot oppdaterer bare versjoner som minst én oppføring under `[libraries]` bruker.
+
+### rapids-and-rivers hentes fra Nav-speilet
+
+Rotmodulen publiseres som `com.github.navikt:rapids-and-rivers`, og undermodulene som `com.github.navikt.rapids-and-rivers:<modul>`. Begge finnes på Nav-speilet.
+
+Tidligere sto JitPack først i `repositories`, så Gradle hentet modulene derfra. JitPack bygger sine egne jar-filer fra GitHub-repoet. Nå er JitPack fjernet fra begge monorepoene.
 
 ### Deploy etter merge
 
-Hver app har sin egen deploy-workflow med `on: push: paths`. Etter en merge med `GITHUB_TOKEN` kjører ingen av dem. Vi har tre alternativer:
+Automerge starter alle deploy-workflowene etter hver merge. En endring i `buildSrc`, `gradle/libs.versions.toml` eller et felles bibliotek kan treffe alle appene. Vi deployer heller én gang for mye enn å la en app stå på gamle versjoner.
 
-1. **Automerge starter de berørte deploy-workflowene.** Endringer bare i `apps/<app>/` gir `deploy-<app>.yaml`. Endringer i `buildSrc/`, `technical-libs/`, `gradle/` eller rotfilene gir alle. Det krever en liste over hvilke stier som hører til hvilken workflow, og den må holdes lik path-filtrene.
-2. **En GitHub App merger.** Da utløser mergen `on: push`, og path-filtrene som finnes, bestemmer hva som deployes. Det er det ryddigste, men vi trenger en GitHub App og en secret i repoet.
-3. **Ingen automerge.** Dependabot lager PR-ene, og vi merger selv. Da gjelder path-filtrene som vanlig.
+Vi vurderte to andre alternativer:
 
-I rekrutteringstreff-backend med 3 apper er alternativ 1 enkelt, og det er greit å deploye alle når noe felles endres. I toi-rapids-and-rivers med 22 apper foreslår vi alternativ 3, eller alternativ 2 hvis vi vil ha automerge.
+- Automerge leser `on.push.paths` i hver deploy-workflow og starter bare de som en push med endringene ville startet. Det fungerte, men vi droppet det foreløpig for å holde den felles workflowen enkel.
+- En GitHub App merger, slik at mergen utløser `on: push` og path-filtrene avgjør hva som deployes. Det krever en GitHub App og en secret i repoet.
 
-### Versjonene i buildSrc blir ikke oppdatert
+Path-filtrene i deploy-workflowene gjelder fortsatt for vanlige push. De må dekke alt appen er avhengig av, for eksempel `buildSrc/**`, `gradle/libs.versions.toml`, `gradle/wrapper/gradle-wrapper.properties` og de felles bibliotekene appen bruker.
 
-Ifølge [dokumentasjonen til GitHub](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories) leser Dependabot disse Gradle-filene uten å kjøre Gradle:
+### Byggetid og tester
 
-- `build.gradle` og `build.gradle.kts`
-- `gradle/libs.versions.toml`
-- `gradle.lockfile`
-- filer tatt inn med `apply from`
+Automerge kjører `./gradlew build` for hele repoet. I toi-rapids-and-rivers bygger og tester det alle 22 appene i samme jobb, med en grense på 30 minutter. Gradle kjører testene i flere apper samtidig. Tester må derfor bruke ledige porter, for eksempel `options().dynamicPort()` i WireMock, og ikke faste porter som en annen app også bruker.
 
-Convention-pluginene i `buildSrc/src/main/kotlin/*.gradle.kts` står ikke på lista. Da får vi ikke PR-er for versjonene der, for eksempel:
+## Ulike versjoner av samme bibliotek
 
-- `rapids-and-rivers` i `toi.rapids-and-rivers.gradle.kts`
-- `slf4j`, Logback, `logstash-logback-encoder`, JUnit og AssertJ i `toi.common.gradle.kts`, og i rekrutteringstreff-backend også Jackson 3, Micrometer og Guava
+I rekrutteringstreff-backend har appene nå like versjoner av Javalin (7.3.0), HikariCP (7.1.0) og Micrometer (1.18.0). PostgreSQL JDBC er 42.7.15 i aktivitetskort og rekrutteringstreff-api, men 42.7.5 i rekrutteringstreff-minside-api.
 
-Løsningen er å flytte versjonene til `gradle/libs.versions.toml` og la `buildSrc` lese katalogen. Det bør vi teste i ett av repoene før vi stoler på det.
+Dependabot oppdaterer hver `build.gradle.kts` for seg, så slike forskjeller blir værende til vi flytter versjonen til `libs.versions.toml`.
 
-### Ulike versjoner av samme bibliotek
+## Det som gjenstår
 
-Appene i rekrutteringstreff-backend har i dag ulike versjoner av samme bibliotek:
-
-| Bibliotek | rekrutteringsbistand-aktivitetskort | rekrutteringstreff-api |
-| --- | --- | --- |
-| Javalin | 7.2.3 | 7.2.4 |
-| PostgreSQL JDBC | 42.7.13 | 42.7.14 |
-| HikariCP | 6.2.1 | 7.1.0 |
-
-Micrometer er 1.16.7 i `buildSrc` og 1.17.1 i aktivitetskort. Versjonen av `rapids-and-rivers` står både i `buildSrc` og i aktivitetskort, med kommentaren «Må være lik versjonen i buildSrc».
-
-Dependabot oppdaterer hver fil for seg, så forskjellene blir værende. Med versjonene i `libs.versions.toml` får hvert bibliotek én versjon, og Dependabot lager én endring for alle appene.
-
-### Byggetid
-
-Automerge kjører `./gradlew build` for hele repoet. I toi-rapids-and-rivers bygger og tester det alle 22 appene for hver PR fra Dependabot.
-
-## Rekkefølge
-
-1. Felles automerge i `toi-github-actions-workflows` for kandidatsok-api og kandidat-api.
-2. rekrutteringstreff-backend: `libs.versions.toml`, `dependabot.yml` og automerge som starter de berørte deploy-workflowene.
-3. toi-rapids-and-rivers: `libs.versions.toml` og `dependabot.yml` én gang i uka. Automerge bare hvis vi velger GitHub App.
-
-## Åpne spørsmål
-
-1. Krever rulesettene i monorepoene godkjenning før merge, og er squash-merge slått på? Da kan ikke automerge merge uten endringer. Vi har ikke sjekket det.
-2. Har teamet eller Nav en GitHub App vi kan bruke til å merge, eller må vi lage en?
-3. Leser Dependabot `buildSrc` likevel, for eksempel gjennom `libs.versions.toml`? Test med én bibliotekversjon før vi flytter alt.
+1. Vurdere `weekly` i stedet for `daily` i monorepoene. Når alt deployes etter hver merge, gir daglige oppdateringer daglige prod-deployer av alle Kafka-konsumentene.
+2. Bytte kandidat-api til den felles automerge-workflowen.
+3. Oppdatere PostgreSQL JDBC i rekrutteringstreff-minside-api, eller flytte versjonen til `libs.versions.toml`.
