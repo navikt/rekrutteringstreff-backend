@@ -21,7 +21,7 @@ jobs:
     uses: ./.github/workflows/deploy-template.yaml
     with:
       app_name: ${{ github.workflow }}
-      deploy_dev_branch: refs/heads/ikke-opprett-rapid-under-avslutning
+      deploy_dev_branch: refs/heads/workop-pilot-sola-dev
     permissions:
       contents: read
       id-token: write
