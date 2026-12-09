@@ -179,6 +179,65 @@ class OppmøteServiceTest {
         assertThat(hendelsedata("REGISTRERT_OPPMØTE_FJERNET")).containsExactly("null")
     }
 
+    @Test
+    fun `fjernet oppmøte gjør nummeret ledig, og de andre beholder sine`() {
+        val treffId = workOpTreff()
+        val (første, andre, tredje) = jobbsøkere(treffId, 3)
+        listOf(første, andre, tredje).forEach { møtt(treffId, it) }
+
+        ikkeMøtt(treffId, andre)
+
+        assertThat(deltakernumre(treffId)).containsExactlyInAnyOrderEntriesOf(
+            mapOf(første.somString to 1, tredje.somString to 3),
+        )
+        assertThat(hendelsedata("REGISTRERT_OPPMØTE")).anySatisfy { assertThat(it).contains("\"deltakernummer\": 2") }
+    }
+
+    @Test
+    fun `neste som møter, får det laveste ledige nummeret`() {
+        val treffId = workOpTreff()
+        val (første, andre, tredje, fjerde) = jobbsøkere(treffId, 4)
+        listOf(første, andre, tredje).forEach { møtt(treffId, it) }
+        ikkeMøtt(treffId, andre)
+
+        møtt(treffId, fjerde)
+
+        assertThat(deltakernumre(treffId)).containsExactlyInAnyOrderEntriesOf(
+            mapOf(første.somString to 1, fjerde.somString to 2, tredje.somString to 3),
+        )
+    }
+
+    @Test
+    fun `uten ledige nummer får neste det høyeste nummeret pluss én`() {
+        val treffId = workOpTreff()
+        val (første, andre, tredje) = jobbsøkere(treffId, 3)
+        møtt(treffId, første)
+        møtt(treffId, andre)
+        ikkeMøtt(treffId, andre)
+        møtt(treffId, andre)
+
+        møtt(treffId, tredje)
+
+        assertThat(deltakernumre(treffId)).containsExactlyInAnyOrderEntriesOf(
+            mapOf(første.somString to 1, andre.somString to 2, tredje.somString to 3),
+        )
+    }
+
+    @Test
+    fun `samme person som møter igjen, får det laveste ledige nummeret`() {
+        val treffId = workOpTreff()
+        val (første, andre, tredje) = jobbsøkere(treffId, 3)
+        listOf(første, andre, tredje).forEach { møtt(treffId, it) }
+        ikkeMøtt(treffId, tredje)
+        ikkeMøtt(treffId, første)
+
+        møtt(treffId, tredje)
+
+        assertThat(deltakernumre(treffId)).containsExactlyInAnyOrderEntriesOf(
+            mapOf(tredje.somString to 1, andre.somString to 2),
+        )
+    }
+
     private fun workOpTreff(): TreffId =
         db.opprettRekrutteringstreffIDatabase(navIdent = navIdent, kategori = RekrutteringstreffKategori.WORKOP)
 
@@ -187,6 +246,12 @@ class OppmøteServiceTest {
             listOf(LeggTilJobbsøker(Fødselsnummer(fødselsnummer), Fornavn("Test"), Etternavn("Testesen"))),
             treffId,
         ).first()
+
+    private fun jobbsøkere(treffId: TreffId, antall: Int): List<PersonTreffId> =
+        listOf("00000000022", "00000000036", "00000000042", fnr).take(antall).map { jobbsøker(treffId, it) }
+
+    private fun deltakernumre(treffId: TreffId): Map<String, Int> =
+        ctx.treffgjennomføringService.hent(treffId).deltakernummer.associate { it.personTreffId to it.deltakernummer }
 
     private fun møtt(treffId: TreffId, person: PersonTreffId) =
         ctx.oppmøteService.oppdaterOppmøte(treffId, OppmøteRequestDto(person.somString, true), navIdent)

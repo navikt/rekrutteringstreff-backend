@@ -342,21 +342,25 @@ class TreffgjennomføringKomponentTest {
     }
 
     @Test
-    fun `deltakernummer deles ut på WorkOp, gjenbrukes av samme person og aldri av andre`() {
+    fun `deltakernummer deles ut på WorkOp og blir ledig når oppmøtet fjernes`() {
         val treff = workOpTreff()
         val første = jobbsøker(treff, "00000000022")
         val andre = jobbsøker(treff, "00000000036")
 
         oppmøte(treff, første, møtt = true)
-        assertThat(deltakernummer(treff)[første.somString]).isEqualTo(1)
+        assertThat(deltakernummer(treff)).containsExactlyEntriesOf(mapOf(første.somString to 1))
 
         oppmøte(treff, første, møtt = false)
-        oppmøte(treff, andre, møtt = true)
-        assertThat(deltakernummer(treff)[andre.somString]).isEqualTo(2)
+        assertThat(deltakernummer(treff)).isEmpty()
 
-        // Samme person får tilbake sitt opprinnelige nummer — kortet er allerede delt ut.
+        // Nummeret til en feilregistrert person gis til neste som møter.
+        oppmøte(treff, andre, møtt = true)
+        assertThat(deltakernummer(treff)).containsExactlyEntriesOf(mapOf(andre.somString to 1))
+
         oppmøte(treff, første, møtt = true)
-        assertThat(deltakernummer(treff)[første.somString]).isEqualTo(1)
+        assertThat(deltakernummer(treff)).containsExactlyInAnyOrderEntriesOf(
+            mapOf(andre.somString to 1, første.somString to 2),
+        )
     }
 
     @Test

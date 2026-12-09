@@ -301,9 +301,10 @@ et vanlig treff går rett videre til interesse.
   ellers. Den er deaktivert til minst én jobbsøker er registrert møtt og minst
   én arbeidsgiver finnes. Oppmøtet låses ikke.
 
-- **Deltakernummer** tildeles når jobbsøkeren registreres møtt, starter på 1 og
-  øker fortløpende. Nummeret svarer til det fysiske kortet som deles ut i døra,
-  følger personen resten av dagen og gjenbrukes aldri av noen andre. Kortbunken
+- **Deltakernummer** tildeles når jobbsøkeren registreres møtt. Personen får det
+  laveste ledige nummeret, fra 1. Nummeret svarer til det fysiske kortet som deles
+  ut i døra. Fjernes oppmøtet, blir nummeret ledig og gis til den neste som
+  registreres møtt. Kortbunken
   er en **WorkOp-ting**: andre treff deler ikke ut numre, og da vises navnet
   alene. Se [Deltakernummer](#deltakernummer) for regelen backend skal
   implementere.
@@ -798,7 +799,7 @@ også skriveoperasjonene, som alltid returnerer hele treffgjennomføringen.
 
 | DTO                                | Felt                                                                                                                         | Merknad                                                                                               |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `DeltakernummerDto`                | `personTreffId`, `nummer`                                                                                                    | 1-basert, gjenbrukes aldri                                                                            |
+| `DeltakernummerDto`                | `personTreffId`, `nummer`                                                                                                    | 1-basert, blir ledig når oppmøtet fjernes                                                             |
 | `RomDto`                           | `romnummer`, `jobbsøkere`                                                                                                    | Romnummer er 1-basert                                                                                 |
 | `ArbeidsgiverRotasjonDto`          | `arbeidsgiverTreffId`, `startposisjon`                                                                                       | 0-basert; er den ≥ antall rom, står arbeidsgiveren på venteplass                                      |
 | `InteresseDto`                     | `personTreffId`, `arbeidsgiverTreffId`                                                                                       | Rent par, ingen tilleggsdata                                                                          |
@@ -1003,8 +1004,7 @@ forsvinne som sideeffekt av en annen handling.
 
 1. **Oppmøte** kan ikke fjernes når personen har interesser eller en vurdering
    med innhold. Romtildeling og deltakernummer er konsekvenser av oppmøtet og
-   blokkerer ikke; rommet frigis, og deltakernummeret beholdes slik at samme
-   person får samme nummer igjen.
+   blokkerer ikke; rommet og deltakernummeret frigis.
 2. **Interesse** kan ikke fjernes mens det finnes en vurdering med innhold for
    samme par av jobbsøker og arbeidsgiver. Intervjuplassen blokkerer ikke — den
    er en konsekvens av interessen, og forsvinner sammen med den.
@@ -1335,9 +1335,9 @@ kolonne uten avsender.
 
 ##### Deltakernummer
 
-`deltakernumre` er en egen tabell og ikke en kolonne på oppmøtehendelsen. Det er
-nettopp separasjonen som gir persistensen: nummeret skal overleve at oppmøtet
-fjernes og settes på nytt.
+`deltakernummer` er en egen tabell og ikke en kolonne på oppmøtehendelsen.
+Tabellen viser hvem som har hvilket nummer nå. Hendelsen `REGISTRERT_OPPMØTE`
+beholder nummeret personen fikk, også etter at oppmøtet er fjernet.
 
 Nummeret tildeles i **samme transaksjon** som oppmøtet registreres, etter denne
 regelen:
@@ -1346,15 +1346,14 @@ regelen:
   Regelen henger på kategorien, ikke på treffets id eller navn, og andre treff
   får ingen rader i tabellen. Kortbunken finnes ikke der, og da skal skjermbildet
   heller ikke late som.
-- **Neste nummer er høyeste brukte pluss én**, talt innenfor treffet — ikke
-  antall rader.
-- **Aldri gjenbruk.** Fjernes oppmøtet, blir raden i `deltakernumre` stående,
-  og neste person i døra får et nytt nummer. Hull i rekka er derfor forventet og
-  riktig: nummeret står på et fysisk kort som allerede er delt ut, og samme
-  kortnummer skal aldri peke på to personer i løpet av dagen.
-- **Gjenbruk til samme person.** Finnes personen allerede i tabellen, skal
-  innsettingen ikke gjøre noe. En som registreres møtt på nytt får dermed
-  tilbake sitt opprinnelige nummer.
+- **Neste nummer er det laveste ledige**, talt innenfor treffet. Finnes det
+  ikke hull, blir det høyeste brukte pluss én.
+- **Ledig når oppmøtet fjernes.** Fjernes oppmøtet, slettes raden i
+  `deltakernummer`, og neste person som registreres møtt, får nummeret. Det
+  gjelder også personen selv. Slik blir ikke nummeret låst når feil person er
+  krysset av. De andre beholder numrene sine; ingen nummereres om.
+- **Idempotent.** Har personen allerede et nummer, skal innsettingen ikke gjøre
+  noe, og personen beholder nummeret.
 - **Unik på (treff, nummer)** i databasen, ikke bare i koden. To samtidige
   oppmøteregistreringer kan ellers lese samme `MAX` og dele ut samme kortnummer.
   Ved konflikt skal kallet prøves på nytt framfor å feile mot brukeren.
@@ -1913,8 +1912,8 @@ tilstand etter reelle brukerhandlinger.
   eksplisitt full round-robin-fordeling.
 - Utskrift viser deltakernummer, navn, rom og arbeidsgiver, men aldri
   fødselsnummer.
-- Deltakernummer deles ut per rekrutteringstreff og gjenbrukes aldri innenfor
-  samme treff. Hull i rekka etter fjernet oppmøte er forventet.
+- Deltakernummer deles ut per rekrutteringstreff. Fjernes oppmøtet, blir nummeret
+  ledig, og neste som registreres møtt, får det laveste ledige nummeret.
 - Intervjufordelingen tar utgangspunkt i registrerte interesser og lagrer rekkefølge
   over og under sperrelinjen, men ikke tidspunkt.
 - Fjerning av oppmøte etter at interesser, intervjufordeling eller vurderinger finnes,

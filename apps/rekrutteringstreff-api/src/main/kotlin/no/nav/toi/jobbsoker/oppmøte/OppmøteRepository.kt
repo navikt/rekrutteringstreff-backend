@@ -78,10 +78,23 @@ class OppmøteRepository {
         }
     }
 
+    /**
+     * Gir jobbsøkeren det laveste ledige nummeret i treffet. Et nummer blir ledig når oppmøtet
+     * fjernes, se [frigiDeltakernummer]. Har jobbsøkeren allerede et nummer, beholdes det.
+     * Må kalles under trefflåsen, ellers kan to samtidige registreringer velge samme nummer.
+     */
     fun tildelDeltakernummer(connection: Connection, treffDbId: Long, jobbsøkerId: Long): Int {
         val sql = """
             INSERT INTO deltakernummer (rekrutteringstreff_id, jobbsoker_id, deltakernummer)
-            SELECT ?, ?, COALESCE(MAX(deltakernummer), 0) + 1 FROM deltakernummer WHERE rekrutteringstreff_id = ?
+            SELECT ?, ?, MIN(kandidat.nummer)
+            FROM generate_series(
+                1,
+                (SELECT COALESCE(MAX(deltakernummer), 0) + 1 FROM deltakernummer WHERE rekrutteringstreff_id = ?)
+            ) AS kandidat(nummer)
+            WHERE NOT EXISTS (
+                SELECT 1 FROM deltakernummer d
+                WHERE d.rekrutteringstreff_id = ? AND d.deltakernummer = kandidat.nummer
+            )
             ON CONFLICT (rekrutteringstreff_id, jobbsoker_id) DO NOTHING
             RETURNING deltakernummer
         """.trimIndent()
@@ -89,9 +102,18 @@ class OppmøteRepository {
             stmt.setLong(1, treffDbId)
             stmt.setLong(2, jobbsøkerId)
             stmt.setLong(3, treffDbId)
+            stmt.setLong(4, treffDbId)
             stmt.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else null }
         }
         return nytt ?: hentDeltakernummerFor(connection, treffDbId, jobbsøkerId)
+    }
+
+    /** Gjør nummeret ledig igjen når oppmøtet fjernes. Neste som registreres, kan få det. */
+    fun frigiDeltakernummer(connection: Connection, jobbsøkerId: Long) {
+        connection.prepareStatement("DELETE FROM deltakernummer WHERE jobbsoker_id = ?").use { stmt ->
+            stmt.setLong(1, jobbsøkerId)
+            stmt.executeUpdate()
+        }
     }
 
     private fun hentDeltakernummerFor(connection: Connection, treffDbId: Long, jobbsøkerId: Long): Int {

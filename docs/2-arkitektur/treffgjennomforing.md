@@ -107,8 +107,9 @@ Rom og rotasjon:
 - Nye fremmøtte og nye arbeidsgivere får plass ved lesing. `Møteplansynk` lagrer
   plasseringene før og etter endringen, så ingen bytter rom fordi antallet endret seg.
 - Rekkefølgen i et rom følger deltakernummeret.
-- Deltakernummer deles ut ved oppmøte på WorkOp. Nummeret starter på 1, følger personen
-  og gjenbrukes aldri av andre.
+- Deltakernummer deles ut ved oppmøte på WorkOp. Personen får det laveste ledige nummeret,
+  fra 1. Fjernes oppmøtet, blir nummeret ledig og gis til den neste som registreres møtt.
+  De andre beholder numrene sine.
 
 Interesse, intervjufordeling og vurdering:
 
