@@ -21,7 +21,7 @@ jobs:
     uses: ./.github/workflows/deploy-template.yaml
     with:
       app_name: ${{ github.workflow }}
-      deploy_dev_branch: refs/heads/workop-pilot-sola-dev
+      deploy_dev_branch: refs/heads/gjenbruk-ledig-deltakernummer
     permissions:
       contents: read
       id-token: write
