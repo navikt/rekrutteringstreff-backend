@@ -294,7 +294,7 @@ Se [treffgjennomføring](treffgjennomforing.md) for steg, regler og endepunkter.
 | ----------------------------- | ------------------------------------------------------------------- | ------- |
 | **treffgjennomforing**        | 1:1 med treff: unik FK til treffet, og hvilken fase dagen står i    | Begge   |
 | **moteoppsett**               | 1:1 med treffgjennomføring: starttidspunkt og varighet per møte     | WorkOp  |
-| **deltakernummer**            | Nummeret på det fysiske kortet. Unikt per treff, gjenbrukes aldri   | WorkOp  |
+| **deltakernummer**            | Nummeret på det fysiske kortet. Unikt per treff, blir ledig når oppmøtet fjernes | WorkOp  |
 | **jobbsoker_romtildeling**    | Hvem som sitter i hvilket rom. Rekkefølgen i rommet følger deltakernummeret | WorkOp  |
 | **arbeidsgiver_rotasjon**     | Hvor arbeidsgiveren starter i rotasjonen                            | WorkOp  |
 | **interesse**                 | Hvilke arbeidsgivere en jobbsøker vil møte                          | Begge   |

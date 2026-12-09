@@ -88,7 +88,7 @@ Bare eiere eller utviklere kan legge til eller foreslå jobbsøkere til WorkOp. 
 | #     | Gjør dette                                                                      | Forventet resultat                                                                                  | ✅❌ | Notat |
 | ----- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---- | ----- |
 | 6.1.1 | Eier – Registrer en uinvitert person, en ja-svarer og en nei-svarer møtt. Last siden på nytt. La ja- og nei-svareren åpne treffet på Min side og prøv å svare på nytt. | Alle er møtt med unike numre. Fremmøtetallet øker med tre; ingen invitasjoner eller varsler sendes. Jobbsøkerne ser fortsatt sitt opprinnelige svar, ikke svarskjemaet. Et nytt svar lagres som hendelse, men oppmøtet beholdes. |      |       |
-| 6.1.2 | Eier – Fjern oppmøte uten øvrige registreringer. Registrer personen møtt igjen. | Tidligere svarstatus gjenopprettes og rom fjernes. Ved nytt oppmøte beholdes nummeret.              |      |       |
+| 6.1.2 | Eier – Fjern oppmøte uten øvrige registreringer. Registrer personen møtt igjen. | Tidligere svarstatus gjenopprettes, og rom og nummer fjernes. Ved nytt oppmøte får personen laveste ledige nummer. |      |       |
 | 6.1.3 | Eier – Endre oppmøte. Kontroller sortering, tellinger og «Møtt opp»-filteret.   | Navnesorteringen beholdes; status, tellinger og filtrerte personer samsvarer.                       |      |       |
 | 6.1.4 | Eier – Prøv «Endre svar» for en fremmøtt.                                       | Sperret med beskjed om å fjerne oppmøtet først.                                                     |      |       |
 
@@ -111,7 +111,7 @@ Regel (se WO-14 i ROS-en): Usynlige personer vises ikke i jobbsøkerlisten, bare
 | #     | Gjør dette                                                                                             | Forventet resultat                                                                                                                | ✅❌ | Notat |
 | ----- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ---- | ----- |
 | 6.4.3 | Eier – Rydd og slett siste person på et eget WorkOp, uten tidligere invitasjon.                        | Tomme lister, tellinger null. Møteplan og rom beholdes. Steg som allerede er nådd, kan fortsatt åpnes via stegindikatoren og «Neste». |      |       |
-| 6.4.4 | Eier – Legg til en ny person, deretter personen fra 6.4.1. Registrer begge møtt.                       | Ny person får nytt nummer; gjeninnlagt person beholder sitt. Ingen duplikater eller gjenopprettede interesser/vurderinger.        |      |       |
+| 6.4.4 | Eier – Legg til en ny person, deretter personen fra 6.4.1. Registrer begge møtt.                       | Begge får laveste ledige nummer, i den rekkefølgen de registreres. Ingen duplikater eller gjenopprettede interesser/vurderinger. |      |       |
 
 ## 7. Møteplan, rom og rotasjon
 
@@ -256,6 +256,7 @@ Avklarte og utsatte funn fra Trello trenger ingen retest:
 | 12.2.4 | Stegindikatoren forsvant ved 200 % zoom. Rettet. |
 | 12.2.5 | Endret: oppskrift for treg og blokkert lagring. |
 | 13.1.1 | Endret: hvor deltakernummer, navn og fødselsnummer vises i hendelsene. |
+| 6.1.2, 6.4.4 | Endret: deltakernummeret blir ledig når oppmøtet fjernes, og neste som registreres møtt, får laveste ledige nummer. |
 | 13.1.2, 13.1.3, 13.1.5 | Hendelsene manglet detaljer, og møteplanen hadde ingen hendelse. Rettet. |
 
 ---

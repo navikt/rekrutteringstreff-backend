@@ -69,6 +69,7 @@ class OppmøteService(
         if (registreringer.finnesRegistreringer()) throw OppmøteKanIkkeFjernesException(registreringer)
 
         møteplanRepository.slettRomForJobbsøker(connection, jobbsøkerId)
+        oppmøteRepository.frigiDeltakernummer(connection, jobbsøkerId)
         hendelseWriter.forJobbsøker(
             connection, personTreffId, JobbsøkerHendelsestype.REGISTRERT_OPPMØTE_FJERNET, navIdent,
         )

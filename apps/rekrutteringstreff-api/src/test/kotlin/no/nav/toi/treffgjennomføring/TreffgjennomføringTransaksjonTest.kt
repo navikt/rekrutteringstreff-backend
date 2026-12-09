@@ -260,6 +260,20 @@ class TreffgjennomføringTransaksjonTest {
         assertThat(ctx.treffgjennomføringService.hent(treffId).deltakernummer.map { it.deltakernummer }).containsExactly(1)
     }
 
+    @Test
+    fun `databasefeil når oppmøtet fjernes beholder deltakernummeret`() {
+        val treffId = workOpTreff()
+        val person = jobbsøker(treffId, 1)
+        oppmøte(treffId, person, møtt = true)
+
+        medDatabasefeilVedInsert("jobbsoker_hendelse") {
+            assertThatThrownBy { oppmøte(treffId, person, møtt = false) }.hasStackTraceContaining(SIMULERT_DATABASEFEIL)
+        }
+
+        assertThat(ctx.treffgjennomføringService.hent(treffId).deltakernummer.map { it.deltakernummer }).containsExactly(1)
+        assertThat(lagretStatus(person)).isEqualTo(JobbsøkerStatus.MØTT_OPP)
+    }
+
     private fun workOpTreff(): TreffId =
         db.opprettRekrutteringstreffIDatabase(navIdent = navIdent, kategori = RekrutteringstreffKategori.WORKOP)
 

@@ -127,7 +127,7 @@ class TreffgjennomføringPersisteringTest {
     }
 
     @Test
-    fun `deltakernummer gjenbrukes aldri, men beholdes for samme person`() {
+    fun `deltakernummer beholdes for samme person, og frigitt nummer gis til neste`() {
         val treff = opprettTreff(RekrutteringstreffKategori.WORKOP)
         val første = jobbsøker(treff, "00000000022")
         val andre = jobbsøker(treff, "00000000036")
@@ -146,6 +146,17 @@ class TreffgjennomføringPersisteringTest {
         assertThat(nummerFørste).isEqualTo(1)
         assertThat(nummerFørsteIgjen).isEqualTo(1)
         assertThat(nummerAndre).isEqualTo(2)
+
+        val nummerAndreEtterFrigiving = db.dataSource.connection.use { conn ->
+            oppmøteRepository.frigiDeltakernummer(conn, jobbsøkerDbId(første))
+            oppmøteRepository.tildelDeltakernummer(conn, treffDbId(treff), jobbsøkerDbId(andre))
+        }
+        val nummerFørsteEtterFrigiving = db.dataSource.connection.use { conn ->
+            oppmøteRepository.tildelDeltakernummer(conn, treffDbId(treff), jobbsøkerDbId(første))
+        }
+
+        assertThat(nummerAndreEtterFrigiving).isEqualTo(2)
+        assertThat(nummerFørsteEtterFrigiving).isEqualTo(1)
     }
 
     @Test
