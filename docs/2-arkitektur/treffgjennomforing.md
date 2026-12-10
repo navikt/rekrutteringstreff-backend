@@ -108,6 +108,8 @@ Rom og rotasjon:
   arbeidsgiver. Da får arbeidsgiver nr. i startrom i, og den fremmøtte får et rom med en
   gang, så romnummeret kan skrives på intervjukortet. Vanlige treff og treff uten
   arbeidsgivere får ingen rom.
+- Angres alle oppmøter før møteoppsettet er lagret, blir rotasjonen liggende. Ved neste
+  innsjekk beholder arbeidsgiverne startrommene sine, og bare personene fordeles på nytt.
 - Første lagring av møteoppsettet beholder en fordeling som allerede finnes, og oppretter
   den bare når den mangler. Steget flyttes til ROM først da.
 - Nye fremmøtte og nye arbeidsgivere får plass ved lesing. `Møteplansynk` lagrer

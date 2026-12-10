@@ -87,27 +87,50 @@ class MøteplanRepository {
         kontekst: Treffkontekst,
         harMøteoppsett: Boolean,
     ): List<ArbeidsgiverRotasjon> {
+        val lagret = hentLagretRotasjon(connection, kontekst.treffDbId)
+        // Før rotasjonen er startet og møteoppsettet lagret, viser treffet ingen rotasjon.
+        if (lagret.isEmpty() && !harMøteoppsett) return emptyList()
+        return gjeldendeRotasjon(lagret, kontekst)
+    }
+
+    private fun hentLagretRotasjon(connection: Connection, treffDbId: Long): Map<ArbeidsgiverTreffId, Int> {
         val sql = """
             SELECT a.id::text, r.forste_romnummer
             FROM arbeidsgiver_rotasjon r
             JOIN arbeidsgiver a ON a.arbeidsgiver_id = r.arbeidsgiver_id
             WHERE a.rekrutteringstreff_id = ? AND a.status = 'AKTIV'
         """.trimIndent()
-        val rotasjon = connection.prepareStatement(sql).use { stmt ->
-            stmt.setLong(1, kontekst.treffDbId)
+        return connection.prepareStatement(sql).use { stmt ->
+            stmt.setLong(1, treffDbId)
             stmt.executeQuery().use { rs ->
                 rs.tilListe { ArbeidsgiverTreffId(it.getString(1)) to it.getInt(2) }.toMap()
             }
         }
-        if (rotasjon.isEmpty() && !harMøteoppsett) return emptyList()
+    }
 
-        val brukteRomnumre = rotasjon.values.toMutableSet()
+    /**
+     * Felles regel for lesing og oppretting. Er de lagrede startrommene gyldige, beholdes de, og
+     * arbeidsgivere uten startrom får det laveste ledige romnummeret. Ellers starter arbeidsgiver nr. i i rom i.
+     */
+    private fun gjeldendeRotasjon(lagret: Map<ArbeidsgiverTreffId, Int>, kontekst: Treffkontekst): List<ArbeidsgiverRotasjon> {
+        if (!erGyldigRotasjon(lagret, kontekst)) {
+            return kontekst.arbeidsgiverTreffIder.mapIndexed { indeks, arbeidsgiver ->
+                ArbeidsgiverRotasjon(arbeidsgiver, førsteRomnummer = indeks + 1)
+            }
+        }
+        val brukteRomnumre = lagret.values.toMutableSet()
         return kontekst.arbeidsgiverTreffIder.map { arbeidsgiver ->
-            val romnummer = rotasjon[arbeidsgiver] ?: generateSequence(1) { it + 1 }.first { it !in brukteRomnumre }
+            val romnummer = lagret[arbeidsgiver] ?: generateSequence(1) { it + 1 }.first { it !in brukteRomnumre }
             brukteRomnumre.add(romnummer)
             ArbeidsgiverRotasjon(arbeidsgiver, romnummer)
         }
     }
+
+    /** Lagrede startrom er gyldige når de finnes, er ulike og ligger innenfor rommene treffet har. */
+    private fun erGyldigRotasjon(lagret: Map<ArbeidsgiverTreffId, Int>, kontekst: Treffkontekst): Boolean =
+        lagret.isNotEmpty() &&
+            lagret.values.toSet().size == lagret.size &&
+            lagret.values.all { it in 1..kontekst.antallRom }
 
     /** Sann når treffet har lagrede romplasseringer, uavhengig av møteoppsettet. */
     fun harRomfordeling(connection: Connection, treffDbId: Long): Boolean {
@@ -124,14 +147,13 @@ class MøteplanRepository {
     }
 
     /**
-     * Fordeler de fremmøtte jevnt på rommene og lar arbeidsgiver nr. i starte i rom i.
-     * Rotasjonen lagres sammen med rommene, så slettevernet for startrom gjelder med en gang.
+     * Fordeler de fremmøtte jevnt på rommene og lagrer rotasjonen sammen med rommene, så slettevernet
+     * for startrom gjelder med en gang. En lagret rotasjon beholdes, for eksempel når alle oppmøter er
+     * angret før møteoppsettet er lagret. Rotasjonen følger samme regel som ved lesing, se [gjeldendeRotasjon].
      */
     fun opprettRomfordeling(connection: Connection, kontekst: Treffkontekst, oppmøte: List<PersonTreffId>) {
         erstattRomfordeling(connection, kontekst, Romfordeler.fordelJevnt(oppmøte, kontekst.antallRom))
-        val rotasjon = kontekst.arbeidsgiverTreffIder.mapIndexed { indeks, arbeidsgiver ->
-            ArbeidsgiverRotasjon(arbeidsgiver, førsteRomnummer = indeks + 1)
-        }
+        val rotasjon = gjeldendeRotasjon(hentLagretRotasjon(connection, kontekst.treffDbId), kontekst)
         lagreArbeidsgiverRotasjon(connection, rotasjon, kontekst)
     }
 

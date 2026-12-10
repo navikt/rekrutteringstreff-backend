@@ -171,7 +171,9 @@ class TreffgjennomføringController(
 
     @OpenApi(
         summary = "Registrer eller angre oppmøte for én jobbsøker",
-        description = "Oppmøtet kan bare fjernes når jobbsøkeren ikke har interesser, intervjufordelinger eller vurderinger, ellers 409.",
+        description = "På WorkOp-treff med minst én arbeidsgiver starter første innsjekk romfordelingen og arbeidsgiverrotasjonen, " +
+            "så jobbsøkeren får rom med en gang. Senere fremmøtte legges i rommet med færrest, uten at andre bytter rom. " +
+            "Oppmøtet kan bare fjernes når jobbsøkeren ikke har interesser, intervjufordelinger eller vurderinger, ellers 409.",
         operationId = "oppdaterOppmote",
         security = [OpenApiSecurity(name = "BearerAuth")],
         pathParams = [OpenApiParam(name = "id", type = UUID::class, required = true)],
@@ -198,7 +200,9 @@ class TreffgjennomføringController(
     }
 
     @OpenApi(
-        summary = "Sett møtetidene. Første kall oppretter romfordeling og rotasjon. Kun WorkOp",
+        summary = "Sett møtetidene. Kun WorkOp",
+        description = "Romfordelingen og arbeidsgiverrotasjonen opprettes ved første innsjekk. Første lagring av møteoppsettet " +
+            "beholder den eksisterende fordelingen og gjør den fast, så ingen bytter rom. Finnes ingen fordeling, opprettes den her.",
         operationId = "lagreMoteoppsett",
         security = [OpenApiSecurity(name = "BearerAuth")],
         pathParams = [OpenApiParam(name = "id", type = UUID::class, required = true)],

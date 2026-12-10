@@ -563,6 +563,60 @@ class TreffgjennomføringKomponentTest {
     }
 
     @Test
+    fun `innsjekk etter at alle oppmøter er angret beholder startrommene til arbeidsgiverne`() {
+        val treff = workOpTreff(antallArbeidsgivere = 2)
+        val (ag1, ag2) = aktiveArbeidsgivere(treff)
+        val p1 = jobbsøker(treff, "00000000022")
+        oppmøte(treff, p1, møtt = true)
+        assertThat(slettArbeidsgiver(treff, ag1).statusCode()).isEqualTo(204)
+        assertThat(opprettArbeidsgiverViaApi(treff, "999999991", medBehov = true)).isEqualTo(ag1)
+        // Den reaktiverte arbeidsgiveren får det ledige rommet, ikke rommet etter rekkefølgen på intern id.
+        val rotasjon = mapOf(ag2.somString to 1, ag1.somString to 2)
+        assertThat(lagretRotasjon(treff)).isEqualTo(rotasjon)
+
+        assertThat(oppmøte(treff, p1, møtt = false).statusCode()).isEqualTo(200)
+        assertThat(lagredeRom(treff)).isEmpty()
+        assertThat(lagretRotasjon(treff)).isEqualTo(rotasjon)
+
+        assertThat(oppmøte(treff, p1, møtt = true).statusCode()).isEqualTo(200)
+
+        assertThat(lagretRotasjon(treff)).isEqualTo(rotasjon)
+        assertThat(lagredeRom(treff)).isEqualTo(mapOf(p1.somString to 1))
+        assertThat(aggregat(treff)["arbeidsgiverRekkefølge"]
+            .associate { it["arbeidsgiverTreffId"].asString() to it["førsteRomnummer"].asInt() })
+            .isEqualTo(rotasjon)
+    }
+
+    @Test
+    fun `ugyldig lagret rotasjon gir samme startrom ved lesing, oppretting og lagring av møteoppsett`() {
+        val treff = workOpTreff(antallArbeidsgivere = 2)
+        val (ag1, ag2) = aktiveArbeidsgivere(treff)
+        val p1 = jobbsøker(treff, "00000000022")
+        oppmøte(treff, p1, møtt = true)
+        assertThat(oppmøte(treff, p1, møtt = false).statusCode()).isEqualTo(200)
+        assertThat(lagredeRom(treff)).isEmpty()
+        val gyldig = mapOf(ag1.somString to 1, ag2.somString to 2)
+        val duplikat = mapOf(ag1.somString to 1, ag2.somString to 1)
+
+        // Lesing: to arbeidsgivere med startrom 1 vises ikke i samme rom.
+        settStartrom(ag2, 1)
+        assertThat(lagretRotasjon(treff)).isEqualTo(duplikat)
+        assertThat(visteStartrom(treff)).isEqualTo(gyldig)
+
+        // Oppretting ved innsjekk gir det samme som lesingen viste.
+        assertThat(oppmøte(treff, p1, møtt = true).statusCode()).isEqualTo(200)
+        assertThat(lagretRotasjon(treff)).isEqualTo(gyldig)
+        assertThat(visteStartrom(treff)).isEqualTo(gyldig)
+
+        // Første lagring av møteoppsettet skriver ikke duplikatet tilbake.
+        settStartrom(ag2, 1)
+        assertThat(visteStartrom(treff)).isEqualTo(gyldig)
+        assertThat(møteoppsett(treff).statusCode()).isEqualTo(200)
+        assertThat(lagretRotasjon(treff)).isEqualTo(gyldig)
+        assertThat(visteStartrom(treff)).isEqualTo(gyldig)
+    }
+
+    @Test
     fun `møteoppsett oppretter romfordeling og rotasjon første gang`() {
         val treff = workOpTreff(antallArbeidsgivere = 2)
         val p1 = jobbsøker(treff, "00000000022")
@@ -1896,6 +1950,22 @@ class TreffgjennomføringKomponentTest {
             stmt.executeQuery().use { rs -> buildMap { while (rs.next()) put(rs.getString(1), rs.getInt(2)) } }
         }
     }
+
+    private fun settStartrom(arbeidsgiver: ArbeidsgiverTreffId, romnummer: Int) = db.dataSource.connection.use { connection ->
+        connection.prepareStatement(
+            """
+            UPDATE arbeidsgiver_rotasjon SET forste_romnummer = ?
+            WHERE arbeidsgiver_id = (SELECT arbeidsgiver_id FROM arbeidsgiver WHERE id = ?)
+            """.trimIndent()
+        ).use { stmt ->
+            stmt.setInt(1, romnummer)
+            stmt.setObject(2, arbeidsgiver.somUuid)
+            assertThat(stmt.executeUpdate()).isEqualTo(1)
+        }
+    }
+
+    private fun visteStartrom(treff: TreffId): Map<String, Int> =
+        aggregat(treff)["arbeidsgiverRekkefølge"].associate { it["arbeidsgiverTreffId"].asString() to it["førsteRomnummer"].asInt() }
 
     private fun fjernLagretRom(person: PersonTreffId) = db.dataSource.connection.use { connection ->
         connection.prepareStatement(
