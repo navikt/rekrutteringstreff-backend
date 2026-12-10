@@ -1,6 +1,7 @@
 package no.nav.toi
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonUnwrapped
 import tools.jackson.core.exc.StreamReadException
 import tools.jackson.databind.DatabindException
 import io.javalin.http.Context
@@ -64,6 +65,15 @@ data class ProblemDetails(
         private fun traceIdFraOpenTelemetry(): String = Span.current().spanContext.traceId
     }
 }
+
+/** Problemsvaret når en arbeidsgiver ikke kan slettes, med tallene som stopper slettingen på toppnivå. */
+data class ArbeidsgiverKanIkkeSlettesProblemDetails(
+    @get:JsonUnwrapped val problem: ProblemDetails,
+    val personerIRom: Int,
+    val interesser: Int,
+    val intervjufordelinger: Int,
+    val vurderinger: Int,
+)
 
 object ExceptionMapping {
 
@@ -156,14 +166,21 @@ object ExceptionMapping {
         }
 
         exception(ArbeidsgiverKanIkkeSlettesException::class.java) { e, ctx ->
+            val registreringer = e.registreringer
             ctx.status(409).json(
-                ProblemDetails.fromThrowable(
-                    throwable = e,
-                    status = HttpStatus.CONFLICT,
-                    ctx = ctx,
-                    melding = e.message,
-                    feil = e.message,
-                    hint = e.lagHint(),
+                ArbeidsgiverKanIkkeSlettesProblemDetails(
+                    problem = ProblemDetails.fromThrowable(
+                        throwable = e,
+                        status = HttpStatus.CONFLICT,
+                        ctx = ctx,
+                        melding = e.message,
+                        feil = e.message,
+                        hint = e.lagHint(),
+                    ),
+                    personerIRom = registreringer.personerIRom,
+                    interesser = registreringer.treffregistreringer.interesser,
+                    intervjufordelinger = registreringer.treffregistreringer.intervjufordelinger,
+                    vurderinger = registreringer.treffregistreringer.vurderinger,
                 )
             )
         }

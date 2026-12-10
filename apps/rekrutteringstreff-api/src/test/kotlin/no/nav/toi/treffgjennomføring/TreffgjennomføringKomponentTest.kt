@@ -1293,7 +1293,11 @@ class TreffgjennomføringKomponentTest {
         assertThat(problem.traceid).isNotBlank()
         assertThat(feil.propertyNames().asSequence().toSet()).containsExactlyInAnyOrder(
             "type", "title", "status", "detail", "instance", "timestamp", "traceid", "hint", "feil",
+            "personerIRom", "interesser", "intervjufordelinger", "vurderinger",
         )
+        assertThat(feil["personerIRom"].isInt).isTrue()
+        assertThat(listOf("personerIRom", "interesser", "intervjufordelinger", "vurderinger").map { feil[it].asInt() })
+            .containsExactly(1, 0, 0, 0)
 
         // Arbeidsgiver er ikke slettet
         assertThat(aggregat(treff)["antallRom"].asInt()).isEqualTo(2)
@@ -1320,6 +1324,8 @@ class TreffgjennomføringKomponentTest {
         assertThat(slettRespons.statusCode()).isEqualTo(409)
         val feil = mapper.readTree(slettRespons.body())
         assertThat(feil["hint"].asString()).isEqualTo("Fjern registrerte interesser først.")
+        assertThat(listOf("personerIRom", "interesser", "intervjufordelinger", "vurderinger").map { feil[it].asInt() })
+            .containsExactly(0, 1, 0, 0)
     }
 
     @Test
@@ -1617,10 +1623,14 @@ class TreffgjennomføringKomponentTest {
         assertThat(sletting.statusCode()).isEqualTo(409)
         val arbeidsgiverFeil = mapper.readTree(sletting.body())
         assertThat(arbeidsgiverFeil["hint"].asString()).isEqualTo(forventetHint)
+        assertThat(listOf("personerIRom", "interesser", "intervjufordelinger", "vurderinger").map { arbeidsgiverFeil[it].asInt() })
+            .containsExactly(0, if (medInteresse) 1 else 0, 1, 0)
 
         val oppmøteSvar = oppmøte(treff, person, møtt = false)
         assertThat(oppmøteSvar.statusCode()).isEqualTo(409)
         assertThat(mapper.readTree(oppmøteSvar.body())["hint"].asString()).isEqualTo(forventetHint)
+        // Tallene gjelder bare 409-svaret for sletting av arbeidsgiver.
+        assertThat(mapper.readTree(oppmøteSvar.body()).has("interesser")).isFalse()
         assertThat(aggregat(treff)).isEqualTo(før)
 
         // Når interessen fjernes, forsvinner personen også fra fordelingen.
