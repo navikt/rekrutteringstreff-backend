@@ -7,7 +7,7 @@ import io.javalin.http.bodyAsClass
 import io.javalin.openapi.*
 import io.javalin.router.JavalinDefaultRoutingApi
 import no.nav.toi.AuthenticatedUser.Companion.extractNavIdent
-import no.nav.toi.ProblemDetails
+import no.nav.toi.ArbeidsgiverKanIkkeSlettesProblemDetailsDokumentasjon
 import no.nav.toi.RuteRegistrerer
 import no.nav.toi.Rolle
 import no.nav.toi.arbeidsgiver.dto.*
@@ -204,7 +204,14 @@ class ArbeidsgiverController(
         ],
         responses = [
             OpenApiResponse(status = "204"),
-            OpenApiResponse(status = "409", content = [OpenApiContent(from = ProblemDetails::class)])
+            OpenApiResponse(
+                status = "409",
+                description = "Arbeidsgiveren kan ikke slettes. Tallene viser hva som stopper slettingen. De mangler når det er den siste arbeidsgiveren.",
+                content = [OpenApiContent(
+                    from = ArbeidsgiverKanIkkeSlettesProblemDetailsDokumentasjon::class,
+                    example = """{"type": "about:blank", "title": "ArbeidsgiverKanIkkeSlettesException", "status": 409, "detail": "Arbeidsgiveren har registreringer i treffgjennomføringen og kan derfor ikke slettes.", "instance": "/api/rekrutteringstreff/d3b07384-d9a0-4c9b-8f1e-2b6a5c1e7f01/arbeidsgiver/7c9e6679-7425-40de-944b-e07fc1f90ae7", "timestamp": "2026-12-10T13:45:00.123", "traceid": "4bf92f3577b34da6a3ce929d0e0e4736", "hint": "Flytt personene ut av arbeidsgiverens rom først.", "feil": "Arbeidsgiveren har registreringer i treffgjennomføringen og kan derfor ikke slettes.", "personerIRom": 1, "interesser": 0, "intervjufordelinger": 0, "vurderinger": 0}""",
+                )],
+            )
         ],
         path = arbeidsgiverItemPath,
         methods = [HttpMethod.DELETE]
