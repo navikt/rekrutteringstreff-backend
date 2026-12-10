@@ -109,6 +109,32 @@ class MøteplanRepository {
         }
     }
 
+    /** Sann når treffet har lagrede romplasseringer, uavhengig av møteoppsettet. */
+    fun harRomfordeling(connection: Connection, treffDbId: Long): Boolean {
+        val sql = """
+            SELECT 1 FROM jobbsoker_romtildeling r
+            JOIN jobbsoker j ON j.jobbsoker_id = r.jobbsoker_id
+            WHERE r.rekrutteringstreff_id = ? AND j.status != 'SLETTET'
+            LIMIT 1
+        """.trimIndent()
+        return connection.prepareStatement(sql).use { stmt ->
+            stmt.setLong(1, treffDbId)
+            stmt.executeQuery().use { it.next() }
+        }
+    }
+
+    /**
+     * Fordeler de fremmøtte jevnt på rommene og lar arbeidsgiver nr. i starte i rom i.
+     * Rotasjonen lagres sammen med rommene, så slettevernet for startrom gjelder med en gang.
+     */
+    fun opprettRomfordeling(connection: Connection, kontekst: Treffkontekst, oppmøte: List<PersonTreffId>) {
+        erstattRomfordeling(connection, kontekst, Romfordeler.fordelJevnt(oppmøte, kontekst.antallRom))
+        val rotasjon = kontekst.arbeidsgiverTreffIder.mapIndexed { indeks, arbeidsgiver ->
+            ArbeidsgiverRotasjon(arbeidsgiver, førsteRomnummer = indeks + 1)
+        }
+        lagreArbeidsgiverRotasjon(connection, rotasjon, kontekst)
+    }
+
     fun lagreMøteplan(connection: Connection, kontekst: Treffkontekst, møteplan: Møteplan) {
         if (møteplan.rom.isEmpty()) return
         erstattRomfordeling(connection, kontekst, møteplan.rom)
@@ -138,6 +164,15 @@ class MøteplanRepository {
             stmt.setLong(1, arbeidsgiverId)
             stmt.executeQuery().use { if (it.next()) it.getInt(1) else null }
         } ?: return
+
+        // Personer i rommet som fjernes, mister plassen. De må plasseres på nytt etterpå.
+        connection.prepareStatement(
+            "DELETE FROM jobbsoker_romtildeling WHERE rekrutteringstreff_id = ? AND romnummer = ?"
+        ).use { stmt ->
+            stmt.setLong(1, treffDbId)
+            stmt.setInt(2, førsteRomnummer)
+            stmt.executeUpdate()
+        }
 
         connection.prepareStatement(
             "UPDATE jobbsoker_romtildeling SET romnummer = romnummer - 1 WHERE rekrutteringstreff_id = ? AND romnummer > ?"

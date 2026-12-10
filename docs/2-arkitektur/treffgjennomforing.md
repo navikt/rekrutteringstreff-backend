@@ -89,8 +89,8 @@ aggregatet.
 | ------ | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | GET    | `/treffgjennomforing-og-oppfolging`            | Henter hele aggregatet                                                                                   |
 | POST   | `/treffgjennomforing-og-oppfolging/jobbsokere` | Henter jobbsøkerne med id, navn, status og fødselsnummer. Usynlige tas med på WorkOp, uten fødselsnummer |
-| PUT    | `/treffgjennomforing/oppmote`                  | Registrerer eller angrer oppmøte                                                                         |
-| PUT    | `/treffgjennomforing/moteoppsett`              | Setter tidene. Første kall oppretter rom og rotasjon                                                     |
+| PUT    | `/treffgjennomforing/oppmote`                  | Registrerer eller angrer oppmøte. Første oppmøte på WorkOp med arbeidsgiver starter rom og rotasjon      |
+| PUT    | `/treffgjennomforing/moteoppsett`              | Setter tidene. Første kall oppretter rom og rotasjon hvis innsjekken ikke har gjort det                  |
 | PUT    | `/treffgjennomforing/romfordeling/{person}`    | Flytter én person til et rom                                                                             |
 | POST   | `/treffgjennomforing/romfordeling/fordel`      | Fordeler alle fremmøtte på nytt                                                                          |
 | PUT    | `/treffgjennomforing/interesse`                | Setter eller fjerner én interesse                                                                        |
@@ -104,6 +104,12 @@ aggregatet.
 Rom og rotasjon:
 
 - Antall rom er antall arbeidsgivere, minst 1. Tallet beregnes ved lesing og lagres ikke.
+- Romfordelingen starter ved første oppmøte på et WorkOp-treff med minst én aktiv
+  arbeidsgiver. Da får arbeidsgiver nr. i startrom i, og den fremmøtte får et rom med en
+  gang, så romnummeret kan skrives på intervjukortet. Vanlige treff og treff uten
+  arbeidsgivere får ingen rom.
+- Første lagring av møteoppsettet beholder en fordeling som allerede finnes, og oppretter
+  den bare når den mangler. Steget flyttes til ROM først da.
 - Nye fremmøtte og nye arbeidsgivere får plass ved lesing. `Møteplansynk` lagrer
   plasseringene før og etter endringen, så ingen bytter rom fordi antallet endret seg.
 - Rekkefølgen i et rom følger deltakernummeret.
@@ -143,8 +149,13 @@ Sperrer:
 - Oppmøtet kan ikke fjernes så lenge jobbsøkeren har interesse, intervjufordeling eller
   vurdering (409).
 - Interessen kan ikke fjernes så lenge jobbsøkeren har en vurdering hos arbeidsgiveren (409).
-- Arbeidsgiveren kan ikke slettes med personer i rommet den starter i, eller med
-  interesser, intervjufordeling eller vurderinger (409). Formidling alene sperrer ikke.
+- Arbeidsgiveren kan ikke slettes med interesser, intervjufordeling eller vurderinger (409).
+  Etter at møteoppsettet er lagret, sperrer også personer i rommet den starter i (409).
+  Formidling alene sperrer ikke. Den siste arbeidsgiveren kan aldri slettes.
+- Før møteoppsettet er lagret, kan ingen flyttes mellom rom. Da sperrer ikke personer i
+  startrommet. Rommet fjernes, rommene etter får ett lavere nummer, og personene fra det
+  fjernede rommet fordeles i rekkefølge etter deltakernummer til rommet med færrest, med
+  lavest romnummer ved likt antall. De andre beholder rommet sitt.
 - En jobbsøker kan bare slettes med status `LAGT_TIL` og uten registreringer (422).
 
 409-svarene er `ProblemDetails`. `feil` sier hva som er galt, og `hint` sier hva som må

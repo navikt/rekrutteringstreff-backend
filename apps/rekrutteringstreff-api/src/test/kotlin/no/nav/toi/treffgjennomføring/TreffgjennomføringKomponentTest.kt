@@ -430,6 +430,139 @@ class TreffgjennomføringKomponentTest {
     }
 
     @Test
+    fun `første oppmøte på WorkOp-treff gir rom og rotasjon med en gang`() {
+        val treff = workOpTreff(antallArbeidsgivere = 2)
+        val (ag1, ag2) = aktiveArbeidsgivere(treff)
+        val p1 = jobbsøker(treff, "00000000022")
+        val p2 = jobbsøker(treff, "00000000036")
+        val p3 = jobbsøker(treff, "00000000042")
+
+        oppmøte(treff, p1, møtt = true)
+        assertThat(lagredeRom(treff)).isEqualTo(mapOf(p1.somString to 1))
+        assertThat(lagretRotasjon(treff)).isEqualTo(mapOf(ag1.somString to 1, ag2.somString to 2))
+
+        oppmøte(treff, p2, møtt = true)
+        oppmøte(treff, p3, møtt = true)
+        assertThat(lagredeRom(treff)).isEqualTo(mapOf(p1.somString to 1, p2.somString to 2, p3.somString to 1))
+
+        val svar = aggregat(treff)
+        assertThat(svar["gjeldendeSteg"].asString()).isEqualTo("OPPMØTE")
+        assertThat(svar["rom"].first { it["romnummer"].asInt() == 1 }["jobbsøkere"].values().map { it.asString() })
+            .containsExactly(p1.somString, p3.somString)
+        assertThat(antallTreffHendelser(treff, "TREFFGJENNOMFØRING_OPPRETTET")).isZero()
+    }
+
+    @Test
+    fun `oppmøte gir ikke rom på vanlig treff eller på WorkOp-treff uten arbeidsgiver`() {
+        val vanlig = vanligTreff(antallArbeidsgivere = 2)
+        val utenArbeidsgiver = workOpTreff(antallArbeidsgivere = 0)
+
+        listOf(vanlig, utenArbeidsgiver).forEach { treff ->
+            oppmøte(treff, jobbsøker(treff), møtt = true)
+            assertThat(lagredeRom(treff)).isEmpty()
+            assertThat(lagretRotasjon(treff)).isEmpty()
+            assertThat(aggregat(treff)["rom"]).isEmpty()
+        }
+    }
+
+    @Test
+    fun `møteoppsett beholder romfordelingen fra innsjekken`() {
+        val treff = workOpTreff(antallArbeidsgivere = 1)
+        val p1 = jobbsøker(treff, "00000000022")
+        val p2 = jobbsøker(treff, "00000000036")
+        val p3 = jobbsøker(treff, "00000000042")
+        oppmøte(treff, p1, møtt = true)
+        oppmøte(treff, p2, møtt = true)
+        opprettArbeidsgiverViaApi(treff, "999999992")
+        oppmøte(treff, p3, møtt = true)
+        // En jevn fordeling ville gitt p1 og p3 i rom 1 og p2 i rom 2.
+        val romFraInnsjekk = lagredeRom(treff)
+        assertThat(romFraInnsjekk).isEqualTo(mapOf(p1.somString to 1, p2.somString to 1, p3.somString to 2))
+        val rotasjon = lagretRotasjon(treff)
+        assertThat(rotasjon.values).containsExactlyInAnyOrder(1, 2)
+
+        assertThat(møteoppsett(treff).statusCode()).isEqualTo(200)
+
+        assertThat(lagredeRom(treff)).isEqualTo(romFraInnsjekk)
+        assertThat(lagretRotasjon(treff)).isEqualTo(rotasjon)
+        assertThat(aggregat(treff)["gjeldendeSteg"].asString()).isEqualTo("ROM")
+        assertThat(antallTreffHendelser(treff, "TREFFGJENNOMFØRING_OPPRETTET")).isEqualTo(1)
+    }
+
+    @Test
+    fun `arbeidsgiver med personer i startrommet kan slettes før møteoppsettet er lagret`() {
+        val treff = workOpTreff(antallArbeidsgivere = 3)
+        val (ag1, ag2, ag3) = aktiveArbeidsgivere(treff)
+        val (p1, p2, p3, p4, p5) = listOf("00000000022", "00000000036", "00000000042", "00000000025", "00000000045")
+            .map { jobbsøker(treff, it) }
+        listOf(p1, p2, p3, p4, p5).forEach { oppmøte(treff, it, møtt = true) }
+        assertThat(lagredeRom(treff)).isEqualTo(
+            mapOf(p1.somString to 1, p2.somString to 2, p3.somString to 3, p4.somString to 1, p5.somString to 2)
+        )
+
+        assertThat(slettArbeidsgiver(treff, ag1).statusCode()).isEqualTo(204)
+
+        // Rom 2 og 3 blir rom 1 og 2. p1 går til rommet med færrest, p4 til laveste romnummer ved likt antall.
+        assertThat(lagredeRom(treff)).isEqualTo(
+            mapOf(p2.somString to 1, p5.somString to 1, p3.somString to 2, p1.somString to 2, p4.somString to 1)
+        )
+        assertThat(lagretRotasjon(treff)).isEqualTo(mapOf(ag2.somString to 1, ag3.somString to 2))
+        val svar = aggregat(treff)
+        assertThat(svar["antallRom"].asInt()).isEqualTo(2)
+        assertThat(svar["arbeidsgiverRekkefølge"].associate { it["arbeidsgiverTreffId"].asString() to it["førsteRomnummer"].asInt() })
+            .isEqualTo(mapOf(ag2.somString to 1, ag3.somString to 2))
+        assertThat(svar["rom"].first { it["romnummer"].asInt() == 1 }["jobbsøkere"].values().map { it.asString() })
+            .containsExactly(p2.somString, p4.somString, p5.somString)
+
+        // Ligger alle fremmøtte i rommet som fjernes, fordeles de på nytt fra tomme rom.
+        listOf(p2, p4, p5).forEach { assertThat(oppmøte(treff, it, møtt = false).statusCode()).isEqualTo(200) }
+        assertThat(lagredeRom(treff)).isEqualTo(mapOf(p3.somString to 2, p1.somString to 2))
+        assertThat(slettArbeidsgiver(treff, ag3).statusCode()).isEqualTo(204)
+        assertThat(lagredeRom(treff)).isEqualTo(mapOf(p1.somString to 1, p3.somString to 1))
+        assertThat(lagretRotasjon(treff)).isEqualTo(mapOf(ag2.somString to 1))
+    }
+
+    @Test
+    fun `arbeidsgiver med personer i startrommet kan ikke slettes etter at møteoppsettet er lagret`() {
+        val treff = workOpTreff(antallArbeidsgivere = 2)
+        val (ag1, _) = aktiveArbeidsgivere(treff)
+        val p1 = jobbsøker(treff, "00000000022")
+        oppmøte(treff, p1, møtt = true)
+        møteoppsett(treff)
+        val romFør = lagredeRom(treff)
+        val rotasjonFør = lagretRotasjon(treff)
+
+        val blokkert = slettArbeidsgiver(treff, ag1)
+
+        assertThat(blokkert.statusCode()).isEqualTo(409)
+        assertThat(mapper.readTree(blokkert.body())["hint"].asString()).isEqualTo("Flytt personene ut av arbeidsgiverens rom først.")
+        assertThat(lagredeRom(treff)).isEqualTo(romFør)
+        assertThat(lagretRotasjon(treff)).isEqualTo(rotasjonFør)
+    }
+
+    @Test
+    fun `arbeidsgiver lagt til etter innsjekk får et tomt rom før møteoppsettet er lagret`() {
+        val treff = workOpTreff(antallArbeidsgivere = 2)
+        val p1 = jobbsøker(treff, "00000000022")
+        val p2 = jobbsøker(treff, "00000000036")
+        val p3 = jobbsøker(treff, "00000000042")
+        listOf(p1, p2, p3).forEach { oppmøte(treff, it, møtt = true) }
+        val romFør = lagredeRom(treff)
+
+        val ny = opprettArbeidsgiverViaApi(treff, "000000001")
+
+        assertThat(lagredeRom(treff)).isEqualTo(romFør)
+        assertThat(lagretRotasjon(treff)[ny.somString]).isEqualTo(3)
+        val rom = aggregat(treff)["rom"]
+        assertThat(rom).hasSize(3)
+        assertThat(rom.first { it["romnummer"].asInt() == 3 }["jobbsøkere"]).isEmpty()
+
+        val p4 = jobbsøker(treff, "00000000025")
+        oppmøte(treff, p4, møtt = true)
+        assertThat(lagredeRom(treff)).isEqualTo(romFør + (p4.somString to 3))
+    }
+
+    @Test
     fun `møteoppsett oppretter romfordeling og rotasjon første gang`() {
         val treff = workOpTreff(antallArbeidsgivere = 2)
         val p1 = jobbsøker(treff, "00000000022")
@@ -732,7 +865,8 @@ class TreffgjennomføringKomponentTest {
         val p1 = jobbsøker(treff, "00000000022")
         val p2 = jobbsøker(treff, "00000000036")
         val (ag1, ag2) = aktiveArbeidsgivere(treff)
-        listOf(p1, p2).forEach { oppmøte(treff, it, møtt = true) }
+        // p2 møter etter slettingen. Ellers står p2 i startrommet til ag2, og slettingen avvises.
+        oppmøte(treff, p1, møtt = true)
         interesse(treff, p1, ag1, interessert = true)
         assertThat(post(treff, "/treffgjennomforing/intervjufordeling/fordel").statusCode()).isEqualTo(200)
         // Klienten kan ha lagret en tom fordeling for arbeidsgiveren før den ble fjernet.
@@ -740,6 +874,7 @@ class TreffgjennomføringKomponentTest {
         assertThat(slettArbeidsgiver(treff, ag2).statusCode()).isEqualTo(204)
         val gjeninnlagt = opprettArbeidsgiverViaApi(treff, "999999992", true)
         assertThat(gjeninnlagt).isEqualTo(ag2)
+        oppmøte(treff, p2, møtt = true)
 
         assertThat(interesse(treff, p2, gjeninnlagt, interessert = true).statusCode()).isEqualTo(200)
 
@@ -974,9 +1109,10 @@ class TreffgjennomføringKomponentTest {
     fun `fordeling av rom på nytt krever møteoppsett`() {
         val treff = workOpTreff()
         oppmøte(treff, jobbsøker(treff), møtt = true)
+        val romFraInnsjekk = lagredeRom(treff)
 
         assertThat(post(treff, "/treffgjennomforing/romfordeling/fordel").statusCode()).isEqualTo(400)
-        assertThat(lagredeRom(treff)).isEmpty()
+        assertThat(lagredeRom(treff)).isEqualTo(romFraInnsjekk)
     }
 
     @Test
@@ -1458,7 +1594,8 @@ class TreffgjennomføringKomponentTest {
     ) {
         val treff = workOpTreff(antallArbeidsgivere = 2)
         val person = jobbsøker(treff, "00000000000")
-        val ag = aktivArbeidsgiver(treff)
+        // Personen får rom 1 ved innsjekk. Arbeidsgiveren med tomt startrom gir bare hintet for registreringene.
+        val ag = aktiveArbeidsgivere(treff).last()
         oppmøte(treff, person, møtt = true)
         val inkluderte = if (inkludert) listOf(person) else emptyList()
         val ekskluderte = if (inkludert) emptyList() else listOf(person)

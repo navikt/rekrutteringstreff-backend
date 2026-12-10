@@ -38,6 +38,7 @@ class OppmøteService(
                 if (oppmøteRequestDto.møtt) registrerOppmøte(connection, kontekst, personTreffId, jobbsøkerId, navIdent)
                 else fjernOppmøte(connection, personTreffId, jobbsøkerId, navIdent)
             }
+            if (oppmøteRequestDto.møtt) møteplansynk.startRomfordelingVedBehov(connection, kontekst)
         }
 
     private fun registrerOppmøte(
