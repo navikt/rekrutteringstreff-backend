@@ -119,8 +119,12 @@ class ArbeidsgiverService(
                 throw SisteArbeidsgiverKanIkkeSlettesException()
             }
             møteplansynk.lagreFørEndring(connection, treffId)
+            // Før møteoppsettet er lagret kan ingen flyttes manuelt. Da stopper ikke personer i startrommet slettingen.
+            val personerIStartrom = møteplanRepository.tellPersonerIStartrom(connection, internId, kontekst.treffDbId)
+            val møteoppsettLagret = personerIStartrom > 0 &&
+                møteplanRepository.hentMøteoppsett(connection, kontekst.treffDbId) != null
             val registreringer = ArbeidsgiverRegistreringer(
-                personerIRom = møteplanRepository.tellPersonerIStartrom(connection, internId, kontekst.treffDbId),
+                personerIRom = if (møteoppsettLagret) personerIStartrom else 0,
                 treffregistreringer = registreringerRepository.hentForArbeidsgiver(connection, internId),
             )
             if (registreringer.finnesRegistreringer()) {
@@ -130,6 +134,7 @@ class ArbeidsgiverService(
             if (markert) {
                 arbeidsgiverRepository.leggTilHendelse(connection, arbeidsgiverTreffId, ArbeidsgiverHendelsestype.SLETTET, AktørType.ARRANGØR, navIdent)
                 møteplanRepository.fjernArbeidsgiverOgKompakter(connection, internId, kontekst.treffDbId)
+                if (personerIStartrom > 0) møteplansynk.plasserFremmøtteUtenRom(connection, treffId)
             }
             markert
         }
