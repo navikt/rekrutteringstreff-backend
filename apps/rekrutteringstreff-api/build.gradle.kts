@@ -9,7 +9,7 @@ application {
 }
 
 val javalinVersion = "7.3.0"
-val mockOAuth2ServerVersion = "7.0.2"
+val mockOAuth2ServerVersion = "8.0.1"
 val flywayVersion = "13.13.0"
 val postgresVersion = "42.7.15"
 val hikariVersion = "7.1.0"
