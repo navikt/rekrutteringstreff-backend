@@ -16,7 +16,7 @@ Denne mappen inneholder dokumentasjon for hele rekrutteringstreff-backend monore
 ### 2. [Arkitektur](2-arkitektur/)
 
 - [Prinsipper](2-arkitektur/prinsipper.md) - Rammeverk, lagdeling og arkitekturprinsipper
-- [Teknologi og overordnet arkitektur](2-arkitektur/teknologi%20og%20overorndet%20arkitektur.md) - Viktigste teknologier (frontend + backend) og konseptuell flyt
+- [Teknologi og overordnet arkitektur](2-arkitektur/overordnet.md) - Viktigste teknologier (frontend + backend) og konseptuell flyt
 - [Arkitekturbeslutninger](2-arkitektur/arkitekturbeslutninger.md) - FAQ: Hvorfor egen MinSide-backend, appoppdeling, synkron vs. asynkron, hendelse_data-struktur
 - [Database](2-arkitektur/database.md) - Databaseskjema, ER-diagram og Flyway-migrasjoner
 - [Transaksjoner og låsing](2-arkitektur/transaksjoner.md) - Isolasjonsnivå, radlåser og låserekkefølge for skrivinger
@@ -26,7 +26,7 @@ Denne mappen inneholder dokumentasjon for hele rekrutteringstreff-backend monore
 
 - [Tilgangsstyring](3-sikkerhet/tilgangsstyring.md) - Roller og tilgangskontroll
 - [Synlighet](3-sikkerhet/synlighet.md) - Synlighetsfiltrering via toi-synlighetsmotor
-- [Audit-logging](3-sikkerhet/audit-logging.md) - Logging av hendelser for revisjon
+- [Audit-logging](3-sikkerhet/audit-og-secure-log.md) - Logging av hendelser for revisjon
 
 ### 4. [Integrasjoner](4-integrasjoner/)
 

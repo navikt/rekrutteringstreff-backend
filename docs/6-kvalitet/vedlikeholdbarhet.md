@@ -139,7 +139,7 @@ Sporingslogg i CEF-format for revisjonsformål:
 AuditLog.loggVisningAvJobbsøkereTilhørendesRekrutteringstreff(navId, treffId)
 ```
 
-Se [audit-logging.md](../3-sikkerhet/audit-logging.md) for detaljer.
+Se [audit-og-secure-log.md](../3-sikkerhet/audit-og-secure-log.md) for detaljer.
 
 ### Health-endepunkter
 

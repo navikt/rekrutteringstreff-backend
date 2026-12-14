@@ -5,6 +5,9 @@ concurrency:
 
 on:
   push:
+    # Dependabot-PR-er bygges og testes av dependabot-automerge. Lange branch-navn gir også feil i innloggingen mot Nais.
+    branches-ignore:
+      - 'dependabot/**'
     paths:
       - apps/rekrutteringsbistand-aktivitetskort/**
       - .github/workflows/deploy-rekrutteringsbistand-aktivitetskort.yaml
