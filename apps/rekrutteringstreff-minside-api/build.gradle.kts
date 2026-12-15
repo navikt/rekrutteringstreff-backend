@@ -13,13 +13,13 @@ repositories {
 }
 
 val javalinVersion = "7.3.0"
-val mockOAuth2ServerVersion = "8.0.1"
-val flywayVersion = "13.13.0"
+val mockOAuth2ServerVersion = "8.1.0"
+val flywayVersion = "13.14.0"
 val postgresVersion = "42.7.5"
 val hikariVersion = "7.1.0"
 val testContainerVersion = "2.0.5"
 val swaggerParserVersion = "2.1.49"
-val nimbusVersion = "10.11"
+val nimbusVersion = "10.11.1"
 val wiremockVersion = "3.13.2"
 val jacksonVersion = "3.3.0"
 // Jackson 2 kommer kun transitivt (auth0, javalin-openapi, kapt). Løftes til nyeste patch.

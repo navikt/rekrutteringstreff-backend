@@ -7,7 +7,7 @@ application {
     mainClass.set("no.nav.toi.AppKt")
 }
 
-val flywayVersion = "13.13.0"
+val flywayVersion = "13.14.0"
 val postgresVersion = "42.7.15"
 val hikariVersion = "7.1.0"
 val testContainerVersion = "2.0.5"
