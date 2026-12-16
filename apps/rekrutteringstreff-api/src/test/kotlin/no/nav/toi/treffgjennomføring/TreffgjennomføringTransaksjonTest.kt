@@ -223,10 +223,11 @@ class TreffgjennomføringTransaksjonTest {
     @Test
     fun `databasefeil når møteplanen opprettes ruller tilbake oppsett, rom, rotasjon og steg`() {
         val treffId = workOpTreff()
+        val person = jobbsøker(treffId, 1)
+        // Oppmøte før arbeidsgiverne gir ingen romfordeling ved innsjekk, så møteoppsettet må opprette den.
+        oppmøte(treffId, person, møtt = true)
         arbeidsgiver(treffId, 1)
         arbeidsgiver(treffId, 2)
-        val person = jobbsøker(treffId, 1)
-        oppmøte(treffId, person, møtt = true)
         val før = ctx.treffgjennomføringService.hent(treffId)
 
         // Hendelsen skrives til slutt, så alt annet er lagret i transaksjonen når feilen kommer.

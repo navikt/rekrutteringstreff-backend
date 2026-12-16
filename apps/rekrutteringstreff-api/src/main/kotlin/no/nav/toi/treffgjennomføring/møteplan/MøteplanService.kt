@@ -24,7 +24,10 @@ class MøteplanService(
     private val hendelseWriter: HendelseWriter,
 ) {
 
-    /** Første gang opprettes romfordeling og rotasjon. Senere endres bare tidene. */
+    /**
+     * Første gang opprettes romfordeling og rotasjon, med mindre innsjekken allerede har startet dem.
+     * Senere endres bare tidene.
+     */
     fun lagreMøteoppsett(treffId: TreffId, dto: MøteoppsettRequestDto, navIdent: String): TreffgjennomføringDto =
         writer.skriv(treffId) { connection, kontekst, rad ->
             kontekst.krevWorkOp()
@@ -54,11 +57,13 @@ class MøteplanService(
         if (oppmøte.isEmpty()) throw BadRequestResponse("Minst én jobbsøker må være registrert møtt")
         if (kontekst.arbeidsgivere.isEmpty()) throw BadRequestResponse("Treffet må ha minst én arbeidsgiver")
 
-        repository.erstattRomfordeling(connection, kontekst, Romfordeler.fordelJevnt(oppmøte, kontekst.antallRom))
-        val rotasjon = kontekst.arbeidsgiverTreffIder.mapIndexed { indeks, arbeidsgiver ->
-            ArbeidsgiverRotasjon(arbeidsgiver, førsteRomnummer = indeks + 1)
+        if (repository.harRomfordeling(connection, kontekst.treffDbId)) {
+            // Romfordelingen ble startet ved innsjekk, og romnumrene kan stå på intervjukortene. Derfor
+            // beholdes de. Lagringen gjør bare beregnede plasseringer og rotasjon faste.
+            repository.lagreMøteplan(connection, kontekst, repository.hentMøteplan(connection, kontekst, oppmøte))
+        } else {
+            repository.opprettRomfordeling(connection, kontekst, oppmøte)
         }
-        repository.lagreArbeidsgiverRotasjon(connection, rotasjon, kontekst)
 
         hendelseWriter.forTreff(
             connection, kontekst.treffId, RekrutteringstreffHendelsestype.TREFFGJENNOMFØRING_OPPRETTET, navIdent,
