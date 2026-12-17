@@ -240,8 +240,15 @@ class RekrutteringstreffService(
     }
 
     fun opprett(internalDto: OpprettRekrutteringstreffInternalDto): TreffId {
+        val dto = internalDto.copy(
+            synligISøk = if (internalDto.kategori != RekrutteringstreffKategori.WORKOP) {
+                true
+            } else {
+                internalDto.synligISøk ?: false
+            }
+        )
         return dataSource.executeInTransaction { connection ->
-            val (treffId, dbId) = rekrutteringstreffRepository.opprett(connection, internalDto)
+            val (treffId, dbId) = rekrutteringstreffRepository.opprett(connection, dto)
             rekrutteringstreffRepository.leggTilHendelse(
                 connection,
                 dbId,
@@ -255,7 +262,13 @@ class RekrutteringstreffService(
 
     fun oppdater(treffId: TreffId, dto: OppdaterRekrutteringstreffDto, navIdent: String) {
         dataSource.medLåstTreff(treffId) { connection ->
-            rekrutteringstreffRepository.oppdater(connection, treffId, dto, navIdent)
+            val treff = hentTreff(connection, treffId)
+            val synligISøk = if (treff.kategori != RekrutteringstreffKategori.WORKOP) {
+                true
+            } else {
+                dto.synligISøk ?: treff.synligISøk
+            }
+            rekrutteringstreffRepository.oppdater(connection, treffId, dto.copy(synligISøk = synligISøk), navIdent)
             rekrutteringstreffRepository.leggTilHendelseForTreff(connection, treffId, RekrutteringstreffHendelsestype.OPPDATERT, navIdent)
         }
     }

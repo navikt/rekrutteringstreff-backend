@@ -62,7 +62,7 @@ class RekrutteringstreffController(
 
     @OpenApi(
         summary = "Opprett rekrutteringstreff",
-        description = "Oppretter og kontor bestemmes fra innlogget bruker. Valgfritt eierNavn fra frontend lagres som visningsnavn; manglende eller blankt navn lagres som NULL.",
+        description = "Oppretter og kontor bestemmes fra innlogget bruker. Valgfritt eierNavn fra frontend lagres som visningsnavn; manglende eller blankt navn lagres som NULL. synligISøk er alltid true for rekrutteringstreff; for WorkOp lagres manglende verdi som false.",
         operationId = "opprettRekrutteringstreff",
         security = [OpenApiSecurity(name = "BearerAuth")],
         requestBody = OpenApiRequestBody(
@@ -72,7 +72,8 @@ class RekrutteringstreffController(
                     {
                         "tittel": "Nytt rekrutteringstreff",
                         "kategori": "WORKOP",
-                        "eierNavn": "Kari Testesen"
+                        "eierNavn": "Kari Testesen",
+                        "synligISøk": true
                     }
                 """
             )]
@@ -103,6 +104,7 @@ class RekrutteringstreffController(
             opprettetAvNavkontorEnhetId = kontorId,
             opprettetAvTidspunkt = ZonedDateTime.now(),
             opprettetAvPersonNavn = inputDto.eierNavn?.trim()?.takeIf { it.isNotEmpty() },
+            synligISøk = inputDto.synligISøk
         )
         val id = rekrutteringstreffService.opprett(internalDto)
         ctx.status(201).json(mapOf("id" to id.toString()))
@@ -136,7 +138,8 @@ class RekrutteringstreffController(
                     "eierOgKontor":[{"navIdent":"A123456","eierNavn":"Kari Testesen","kontorEnhetId":"0318"}],
                     "antallArbeidsgivere":1,
                     "antallJobbsøkere":1,
-                    "antallJobbsøkereSvartJa":0
+                    "antallJobbsøkereSvartJa":0,
+                    "synligISøk":true
                 }
                 """
             )]
@@ -195,7 +198,8 @@ class RekrutteringstreffController(
                     "svarfrist": "2025-06-14T11:30:00+02:00", 
                     "gateadresse": "Malmøgata 1",
                     "postnummer": "0566",
-                    "poststed": "Oslo"
+                    "poststed": "Oslo",
+                    "synligISøk": true
                 }"""
             )]
         ),
@@ -220,7 +224,8 @@ class RekrutteringstreffController(
                     "opprettetAvTidspunkt": "2025-06-01T08:00:00+02:00",
                     "antallArbeidsgivere":1,
                     "antallJobbsøkere":1,
-                    "antallJobbsøkereSvartJa":0
+                    "antallJobbsøkereSvartJa":0,
+                    "synligISøk": true
                 }"""
             )]
         )],

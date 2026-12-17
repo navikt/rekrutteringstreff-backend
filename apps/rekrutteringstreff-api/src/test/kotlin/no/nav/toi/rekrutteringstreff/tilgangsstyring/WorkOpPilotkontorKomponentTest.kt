@@ -151,6 +151,16 @@ class WorkOpPilotkontorKomponentTest {
     }
 
     @Test
+    fun `WorkOp opprettet uten synligISøk lagres som ikke synlig i søk`() {
+        stubAktivEnhet(pilotkontor)
+        val respons = opprettViaApi("WORKOP")
+        assertEquals(HTTP_CREATED, respons.statusCode())
+
+        val id = TreffId(JacksonConfig.mapper.readTree(respons.body())["id"].asString())
+        assertFalse(ctx.rekrutteringstreffRepository.hent(id)!!.synligISøk)
+    }
+
+    @Test
     fun `søk skjuler WorkOp for eier som er utenfor piloten`() {
         val workOp = opprettTreff(RekrutteringstreffKategori.WORKOP).somString
 

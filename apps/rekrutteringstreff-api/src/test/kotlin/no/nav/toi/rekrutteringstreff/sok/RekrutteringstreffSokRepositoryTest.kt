@@ -48,6 +48,7 @@ class RekrutteringstreffSokRepositoryTest {
         kontorId: String = "0315",
         fylkesnummer: String = "03",
         kommunenummer: String = "0301",
+        synligISøk: Boolean = true,
     ): TreffId =
         db.opprettRekrutteringstreffMedEierOgKontor(
             navIdent = navIdent,
@@ -57,6 +58,7 @@ class RekrutteringstreffSokRepositoryTest {
             kontorId = kontorId,
             fylkesnummer = fylkesnummer,
             kommunenummer = kommunenummer,
+            synligISøk = synligISøk,
         )
 
     private fun sok(
@@ -821,10 +823,10 @@ class RekrutteringstreffSokRepositoryTest {
     }
 
     @Test
-    fun `skal kun returnere egne WorkOp og skjule andres WorkOp fra aggregeringen`() {
+    fun `skal returnere egne WorkOp og skjule andres WorkOp som ikke er synlige i søk fra aggregeringen`() {
         val egetWorkOp = opprettTreff(
             navIdent = "A123456", tittel = "Mitt WorkOp",
-            kategori = RekrutteringstreffKategori.WORKOP
+            kategori = RekrutteringstreffKategori.WORKOP, synligISøk = false
         )
         val egetRekrutteringstreff = opprettTreff(
             navIdent = "A123456", tittel = "Mitt rekrutteringstreff",
@@ -832,7 +834,7 @@ class RekrutteringstreffSokRepositoryTest {
         )
         val andresWorkOp = opprettTreff(
             navIdent = "B654321", tittel = "Andres WorkOp",
-            kategori = RekrutteringstreffKategori.WORKOP
+            kategori = RekrutteringstreffKategori.WORKOP, synligISøk = false
         )
         val andresRekrutteringstreff = opprettTreff(
             navIdent = "B654321", tittel = "Andres rekrutteringstreff",
@@ -867,7 +869,66 @@ class RekrutteringstreffSokRepositoryTest {
     }
 
     @Test
-    fun `skal returnere andres WorkOp og inkludere i aggregering nar bruker er utvikler`() {
+    fun `skal returnere andres WorkOp som er synlig i søk og inkludere det i aggregeringen`() {
+        val andresSynligeWorkOp = opprettTreff(
+            navIdent = "B654321", tittel = "Andres synlige WorkOp",
+            kategori = RekrutteringstreffKategori.WORKOP, synligISøk = true
+        )
+        val andresSkjulteWorkOp = opprettTreff(
+            navIdent = "B654321", tittel = "Andres skjulte WorkOp",
+            kategori = RekrutteringstreffKategori.WORKOP, synligISøk = false
+        )
+
+        val resultat = repository.sokMedAggregering(
+            navIdent = "A123456", kontorId = "0315",
+            kategorier = null,
+            statuser = null,
+            publisertStatuser = null,
+            kontorer = null,
+            fylkesnumre = null,
+            kommunenumre = null,
+            fritekst = null,
+            visning = Visning.ALLE,
+            side = 1,
+            antallPerSide = 25,
+            harWorkOpPilottilgang = true
+        )
+
+        assertThat(resultat.treff.map { it.id })
+            .contains(andresSynligeWorkOp.toString())
+            .doesNotContain(andresSkjulteWorkOp.toString())
+        assertThat(resultat.kategoriaggregering.find { it.verdi == SokKategori.WORKOP.name }?.antall).isEqualTo(1)
+    }
+
+    @Test
+    fun `skal ikke returnere WorkOp som er synlig i søk når bruker mangler pilottilgang`() {
+        opprettTreff(
+            navIdent = "B654321", tittel = "Andres synlige WorkOp",
+            kategori = RekrutteringstreffKategori.WORKOP, synligISøk = true
+        )
+        val rekrutteringstreff = opprettTreff(navIdent = "B654321", tittel = "Andres rekrutteringstreff")
+
+        val resultat = repository.sokMedAggregering(
+            navIdent = "A123456", kontorId = "0315",
+            kategorier = null,
+            statuser = null,
+            publisertStatuser = null,
+            kontorer = null,
+            fylkesnumre = null,
+            kommunenumre = null,
+            fritekst = null,
+            visning = Visning.ALLE,
+            side = 1,
+            antallPerSide = 25,
+            harWorkOpPilottilgang = false
+        )
+
+        assertThat(resultat.treff.map { it.id }).containsExactly(rekrutteringstreff.toString())
+        assertThat(resultat.kategoriaggregering.find { it.verdi == SokKategori.WORKOP.name }?.antall ?: 0).isEqualTo(0)
+    }
+
+    @Test
+    fun `skal returnere andres WorkOp og inkludere i aggregering når bruker er utvikler`() {
         val egetWorkOp = opprettTreff(
             navIdent = "A123456", tittel = "Mitt WorkOp",
             kategori = RekrutteringstreffKategori.WORKOP

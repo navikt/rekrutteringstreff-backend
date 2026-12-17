@@ -162,6 +162,7 @@ class TestDatabase {
         kategori: RekrutteringstreffKategori = RekrutteringstreffKategori.REKRUTTERINGSTREFF,
         opprettetAvNavkontorEnhetId: String = "Original Kontor",
         opprettetAvTidspunkt: ZonedDateTime = nowOslo().minusDays(10),
+        synligISøk: Boolean = true,
     ): TreffId {
         return dataSource.connection.use { connection ->
             val (id, _) = rekrutteringstreffRepository.opprett(
@@ -172,6 +173,7 @@ class TestDatabase {
                     opprettetAvNavkontorEnhetId = opprettetAvNavkontorEnhetId,
                     opprettetAvPersonNavident = navIdent,
                     opprettetAvTidspunkt = opprettetAvTidspunkt,
+                    synligISøk = synligISøk
                 )
             )
             rekrutteringstreffRepository.leggTilHendelseForTreff(
@@ -197,6 +199,7 @@ class TestDatabase {
         fylkesnummer: String = "03",
         status: RekrutteringstreffStatus = RekrutteringstreffStatus.PUBLISERT,
         kategori: RekrutteringstreffKategori = RekrutteringstreffKategori.REKRUTTERINGSTREFF,
+        synligISøk: Boolean = true,
         opprettetAvNavkontorEnhetId: String = "0315",
         opprettetAvTidspunkt: ZonedDateTime = nowOslo().minusDays(10),
     ): TreffId {
@@ -224,7 +227,8 @@ class TestDatabase {
                     kommune = kommune,
                     kommunenummer = kommunenummer,
                     fylke = fylke,
-                    fylkesnummer = fylkesnummer
+                    fylkesnummer = fylkesnummer,
+                    synligISøk = synligISøk
                 ),
                 navIdent
             )
@@ -250,6 +254,7 @@ class TestDatabase {
         kontorId: String = "0315",
         kommunenummer: String = "0301",
         fylkesnummer: String = "03",
+        synligISøk: Boolean = true
     ): TreffId {
         val treffId = opprettRekrutteringstreffMedAlleFelter(
             navIdent = navIdent,
@@ -260,6 +265,7 @@ class TestDatabase {
             opprettetAvNavkontorEnhetId = kontorId,
             kommunenummer = kommunenummer,
             fylkesnummer = fylkesnummer,
+            synligISøk = synligISøk
         )
 
         eierRepository.leggTil(treffId, navIdent, kontorId)
@@ -451,7 +457,8 @@ class TestDatabase {
         tilTid: ZonedDateTime? = null,
         gateadresse: String? = null,
         postnummer: String? = null,
-        poststed: String? = null
+        poststed: String? = null,
+        synligISøk: Boolean? = null
     ) {
         // Hent gjeldende verdier
         val gjeldende = rekrutteringstreffRepository.hent(id)
@@ -462,7 +469,7 @@ class TestDatabase {
             rekrutteringstreffRepository.oppdater(
                 connection,
                 id,
-                no.nav.toi.rekrutteringstreff.dto.OppdaterRekrutteringstreffDto(
+                OppdaterRekrutteringstreffDto(
                     tittel = tittel ?: gjeldende.tittel,
                     beskrivelse = beskrivelse ?: gjeldende.beskrivelse,
                     fraTid = fraTid ?: gjeldende.fraTid,
@@ -475,6 +482,7 @@ class TestDatabase {
                     kommunenummer = gjeldende.kommunenummer,
                     fylke = gjeldende.fylke,
                     fylkesnummer = gjeldende.fylkesnummer,
+                    synligISøk = synligISøk ?: gjeldende.synligISøk
                 ),
                 "test"
             )

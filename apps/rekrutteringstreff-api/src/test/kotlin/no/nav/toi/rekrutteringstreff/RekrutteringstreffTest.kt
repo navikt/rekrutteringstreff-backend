@@ -99,6 +99,21 @@ class RekrutteringstreffTest {
         assertThat(rekrutteringstreff.opprettetAvPersonNavident).isEqualTo(navIdent)
         assertThat(rekrutteringstreff.id.somString).isEqualTo(postId)
         assertThat(rekrutteringstreff.sistEndretAv).isEqualTo(navIdent)
+        assertThat(rekrutteringstreff.synligISøk).isTrue()
+    }
+
+    @Test
+    fun `opprett rekrutteringstreff med synligISøk false lagres som synlig i søk`() {
+        val token = infra.authServer.lagToken(infra.authPort, navIdent = "A123456")
+
+        val response = httpPost(
+            "http://localhost:$appPort/api/rekrutteringstreff",
+            """{"kategori":"REKRUTTERINGSTREFF","synligISøk":false}""",
+            token.serialize()
+        )
+
+        assertThat(response.statusCode()).isEqualTo(201)
+        assertThat(db.hentAlleRekrutteringstreff().single().synligISøk).isTrue()
     }
 
     @Test
@@ -227,7 +242,7 @@ class RekrutteringstreffTest {
         val eier = "SYNTETISK-EIER"
         val medeier = "SYNTETISK-MEDEIER"
         val treffId = db.opprettRekrutteringstreffMedEierOgKontor(
-            navIdent = eier, tittel = "Syntetisk WorkOp", kategori = RekrutteringstreffKategori.WORKOP,
+            navIdent = eier, tittel = "Syntetisk WorkOp", kategori = RekrutteringstreffKategori.WORKOP, synligISøk = false
         )
         val token = infra.authServer.lagToken(
             infra.authPort, navIdent = medeier, groups = listOf(AzureAdRoller.arbeidsgiverrettet),
@@ -330,6 +345,7 @@ class RekrutteringstreffTest {
             kommunenummer = "0301",
             fylke = "Oppdatert fylke",
             fylkesnummer = "03",
+            synligISøk = true
         )
         val response = httpPut(
             "http://localhost:$appPort/api/rekrutteringstreff/${created.id}",
@@ -351,6 +367,81 @@ class RekrutteringstreffTest {
     }
 
     @Test
+    fun `eier kan endre synligISøk på WorkOp og utelatt felt beholder lagret verdi`() {
+        val navIdent = "A123456"
+        val token = infra.authServer.lagToken(infra.authPort, navIdent = navIdent).serialize()
+        val treffId = db.opprettRekrutteringstreffMedEierOgKontor(
+            navIdent = navIdent, kategori = RekrutteringstreffKategori.WORKOP, synligISøk = false
+        )
+        val url = "http://localhost:$appPort/api/rekrutteringstreff/${treffId.somString}"
+        val treff = mapper.readValue(httpGet(url, token).body(), RekrutteringstreffDto::class.java)
+        assertThat(treff.synligISøk).isFalse()
+
+        val slåPå = httpPut(
+            url,
+            mapper.writeValueAsString(OppdaterRekrutteringstreffDto.opprettFra(treff).copy(synligISøk = true)),
+            token
+        )
+        assertThat(slåPå.statusCode()).isEqualTo(200)
+        assertThat(mapper.readValue(slåPå.body(), RekrutteringstreffDto::class.java).synligISøk).isTrue()
+
+        val utenFelt = httpPut(
+            url,
+            mapper.writeValueAsString(OppdaterRekrutteringstreffDto.opprettFra(treff).copy(synligISøk = null)),
+            token
+        )
+        assertThat(utenFelt.statusCode()).isEqualTo(200)
+        assertThat(mapper.readValue(utenFelt.body(), RekrutteringstreffDto::class.java).synligISøk).isTrue()
+
+        val slåAv = httpPut(
+            url,
+            mapper.writeValueAsString(OppdaterRekrutteringstreffDto.opprettFra(treff).copy(synligISøk = false)),
+            token
+        )
+        assertThat(slåAv.statusCode()).isEqualTo(200)
+        assertThat(mapper.readValue(slåAv.body(), RekrutteringstreffDto::class.java).synligISøk).isFalse()
+    }
+
+    @Test
+    fun `oppdater rekrutteringstreff med synligISøk false lagres som synlig i søk`() {
+        val navIdent = "A123456"
+        val token = infra.authServer.lagToken(infra.authPort, navIdent = navIdent).serialize()
+        val treffId = db.opprettRekrutteringstreffMedEierOgKontor(
+            navIdent = navIdent, kategori = RekrutteringstreffKategori.REKRUTTERINGSTREFF
+        )
+        val url = "http://localhost:$appPort/api/rekrutteringstreff/${treffId.somString}"
+        val treff = mapper.readValue(httpGet(url, token).body(), RekrutteringstreffDto::class.java)
+
+        val response = httpPut(
+            url,
+            mapper.writeValueAsString(OppdaterRekrutteringstreffDto.opprettFra(treff).copy(synligISøk = false)),
+            token
+        )
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        assertThat(mapper.readValue(response.body(), RekrutteringstreffDto::class.java).synligISøk).isTrue()
+    }
+
+    @Test
+    fun `ikke-eier kan ikke endre synligISøk på WorkOp`() {
+        val treffId = db.opprettRekrutteringstreffMedEierOgKontor(
+            navIdent = "A123456", kategori = RekrutteringstreffKategori.WORKOP, synligISøk = false
+        )
+        val token = infra.authServer.lagToken(infra.authPort, navIdent = "B654321").serialize()
+        val url = "http://localhost:$appPort/api/rekrutteringstreff/${treffId.somString}"
+        val treff = mapper.readValue(httpGet(url, token).body(), RekrutteringstreffDto::class.java)
+
+        val response = httpPut(
+            url,
+            mapper.writeValueAsString(OppdaterRekrutteringstreffDto.opprettFra(treff).copy(synligISøk = true)),
+            token
+        )
+
+        assertThat(response.statusCode()).isEqualTo(403)
+        assertThat(db.hentAlleRekrutteringstreff().single().synligISøk).isFalse()
+    }
+
+    @Test
     fun `oppdater rekrutteringstreff med endret tittel uten kiLoggId gir 422`() {
         val navIdent = "A123456"
         val token = infra.authServer.lagToken(infra.authPort, navIdent = navIdent)
@@ -369,6 +460,7 @@ class RekrutteringstreffTest {
             kommunenummer = null,
             fylke = null,
             fylkesnummer = null,
+            synligISøk = null
         )
         val response = httpPut(
             "http://localhost:$appPort/api/rekrutteringstreff/${created.id}",
@@ -417,7 +509,8 @@ class RekrutteringstreffTest {
             kommunenummer = null,
             fylke = null,
             fylkesnummer = null,
-            tittelKiLoggId = loggId.toString()
+            tittelKiLoggId = loggId.toString(),
+            synligISøk = true
         )
         val response = httpPut(
             "http://localhost:$appPort/api/rekrutteringstreff/${created.id}",
@@ -468,7 +561,8 @@ class RekrutteringstreffTest {
             kommunenummer = null,
             fylke = null,
             fylkesnummer = null,
-            tittelKiLoggId = loggId.toString()
+            tittelKiLoggId = loggId.toString(),
+            synligISøk = true
         )
         val response = httpPut(
             "http://localhost:$appPort/api/rekrutteringstreff/${created.id}",
@@ -515,7 +609,8 @@ class RekrutteringstreffTest {
             fylke = null,
             fylkesnummer = null,
             tittelKiLoggId = loggId.toString(),
-            lagreLikevel = false
+            lagreLikevel = false,
+            synligISøk = null
         )
         val response = httpPut(
             "http://localhost:$appPort/api/rekrutteringstreff/${created.id}",
@@ -545,7 +640,8 @@ class RekrutteringstreffTest {
             kommunenummer = null,
             fylke = null,
             fylkesnummer = null,
-            tittelKiLoggId = UUID.randomUUID().toString()
+            tittelKiLoggId = UUID.randomUUID().toString(),
+            synligISøk = null
         )
         val response = httpPut(
             "http://localhost:$appPort/api/rekrutteringstreff/${created.id}",
@@ -591,7 +687,8 @@ class RekrutteringstreffTest {
             kommunenummer = null,
             fylke = null,
             fylkesnummer = null,
-            tittelKiLoggId = loggId.toString()
+            tittelKiLoggId = loggId.toString(),
+            synligISøk = null
         )
         val response = httpPut(
             "http://localhost:$appPort/api/rekrutteringstreff/${created.id}",
@@ -747,7 +844,8 @@ class RekrutteringstreffTest {
             "http://localhost:$appPort/api/rekrutteringstreff/${id.somUuid}",
             """{
                 "tittel":"Original Tittel","beskrivelse":null,"fraTid":"${nowOslo()}",
-                "tilTid":"${nowOslo()}","svarfrist":"${nowOslo().minusDays(1)}","gateadresse":"y","postnummer":"1234","poststed":"Bergen"
+                "tilTid":"${nowOslo()}","svarfrist":"${nowOslo().minusDays(1)}","gateadresse":"y","postnummer":"1234","poststed":"Bergen",
+                "synligISøk":true
             }""",
             token.serialize()
         )

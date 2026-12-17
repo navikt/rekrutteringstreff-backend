@@ -10,4 +10,5 @@ data class OpprettRekrutteringstreffInternalDto(
     val opprettetAvNavkontorEnhetId: String,
     val opprettetAvTidspunkt: ZonedDateTime,
     val opprettetAvPersonNavn: String? = null,
+    val synligISøk: Boolean? = null
 )

@@ -15,6 +15,7 @@ data class OppdaterRekrutteringstreffDto(
     val kommunenummer: String?,
     val fylke: String?,
     val fylkesnummer: String?,
+    val synligISøk: Boolean?,
     val tittelKiLoggId: String? = null,
     val lagreLikevel: Boolean = false
 ) {
@@ -33,6 +34,7 @@ data class OppdaterRekrutteringstreffDto(
                 kommunenummer = rekrutteringstreff.kommunenummer,
                 fylke = rekrutteringstreff.fylke,
                 fylkesnummer = rekrutteringstreff.fylkesnummer,
+                synligISøk = rekrutteringstreff.synligISøk,
             )
         }
     }

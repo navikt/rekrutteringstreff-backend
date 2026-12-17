@@ -78,6 +78,31 @@ class RekrutteringstreffServiceTest {
     }
 
     @Test
+    fun `opprett WorkOp lagrer synligISøk fra forespørselen`() {
+        val skjult = opprettTreff(RekrutteringstreffKategori.WORKOP, synligISøk = false)
+        val synlig = opprettTreff(RekrutteringstreffKategori.WORKOP, synligISøk = true)
+
+        assertThat(rekrutteringstreffRepository.hent(skjult)!!.synligISøk).isFalse()
+        assertThat(rekrutteringstreffRepository.hent(synlig)!!.synligISøk).isTrue()
+    }
+
+    @Test
+    fun `opprett WorkOp uten synligISøk lagres som ikke synlig i søk`() {
+        val treffId = opprettTreff(RekrutteringstreffKategori.WORKOP)
+
+        assertThat(rekrutteringstreffRepository.hent(treffId)!!.synligISøk).isFalse()
+    }
+
+    @Test
+    fun `opprett rekrutteringstreff lagrer alltid synligISøk som true`() {
+        val utenVerdi = opprettTreff(RekrutteringstreffKategori.REKRUTTERINGSTREFF)
+        val treffId = opprettTreff(RekrutteringstreffKategori.REKRUTTERINGSTREFF, synligISøk = false)
+
+        assertThat(rekrutteringstreffRepository.hent(utenVerdi)!!.synligISøk).isTrue()
+        assertThat(rekrutteringstreffRepository.hent(treffId)!!.synligISøk).isTrue()
+    }
+
+    @Test
     fun `Skal kunne hente et rekrutteringstreff`() {
         val treffId1 = opprettTreff()
         val rekrutteringstreff = rekrutteringstreffService.hentRekrutteringstreff(treffId1)
@@ -670,13 +695,17 @@ class RekrutteringstreffServiceTest {
         }
     }
 
-    private fun opprettTreff(): TreffId {
+    private fun opprettTreff(
+        kategori: RekrutteringstreffKategori = RekrutteringstreffKategori.REKRUTTERINGSTREFF,
+        synligISøk: Boolean? = null,
+    ): TreffId {
         val rekrutteringstreff = OpprettRekrutteringstreffInternalDto(
             tittel = "Treff",
-            kategori = RekrutteringstreffKategori.REKRUTTERINGSTREFF,
+            kategori = kategori,
             opprettetAvPersonNavident = "NAV1234",
             opprettetAvNavkontorEnhetId = "0605",
             opprettetAvTidspunkt = nowOslo(),
+            synligISøk = synligISøk,
         )
         return rekrutteringstreffService.opprett(rekrutteringstreff)
     }

@@ -120,6 +120,7 @@ private class AutorisasjonsTest {
                                 kommunenummer = "0301",
                                 fylke = "Oppdatert fylke",
                                 fylkesnummer = "01",
+                                synligISøk = true
                             )
                         )
                     )

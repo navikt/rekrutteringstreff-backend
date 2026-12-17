@@ -37,6 +37,7 @@ SELECT
               ) ORDER BY e.rekrutteringstreff_eier_id)
               FROM rekrutteringstreff_eier e
               WHERE e.rekrutteringstreff_id = rt.rekrutteringstreff_id), '[]'::jsonb) AS eier_og_kontor,
-    rt.rekrutteringstreff_id
+    rt.rekrutteringstreff_id,
+    rt.synlig_i_sok
 FROM rekrutteringstreff rt
 WHERE rt.status != 'SLETTET' AND rt.status != 'SKJULT';

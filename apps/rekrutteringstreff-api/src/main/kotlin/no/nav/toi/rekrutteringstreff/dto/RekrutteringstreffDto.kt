@@ -31,4 +31,5 @@ data class RekrutteringstreffDto(
     val eierOgKontor: List<EierOgKontorDto>,
     val sistEndret: ZonedDateTime,
     val sistEndretAv: String,
+    val synligISøk: Boolean,
 )

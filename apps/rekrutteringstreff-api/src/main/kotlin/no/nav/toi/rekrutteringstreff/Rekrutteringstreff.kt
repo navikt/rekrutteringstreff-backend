@@ -33,6 +33,7 @@ class Rekrutteringstreff(
     val eierOgKontor: List<EierOgKontorDto>,
     val sistEndret: ZonedDateTime,
     val sistEndretAv: String,
+    val synligISøk: Boolean,
 ) {
     fun tilRekrutteringstreffDto(antallArbeidsgivere: Int, antallJobbsøkere: Int, antallJobbsøkereSvartJa: Int, antallJobbsøkereFåttJobb: Int) = RekrutteringstreffDto(
         tittel = tittel,
@@ -59,7 +60,8 @@ class Rekrutteringstreff(
         antallJobbsøkereFåttJobb = antallJobbsøkereFåttJobb,
         eierOgKontor = eierOgKontor,
         sistEndret = sistEndret,
-        sistEndretAv = sistEndretAv
+        sistEndretAv = sistEndretAv,
+        synligISøk = synligISøk
     )
     fun aktivitetskortInvitasjonFor(fnr: String, hendelseId: UUID, avsenderNavident: String?) = Aktivitetskortinvitasjon.opprett(
         fnr = fnr,

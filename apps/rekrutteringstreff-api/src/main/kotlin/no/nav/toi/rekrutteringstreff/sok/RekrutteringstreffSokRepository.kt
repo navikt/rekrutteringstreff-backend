@@ -386,7 +386,7 @@ class RekrutteringstreffSokRepository(private val dataSource: DataSource) {
         if (erUtvikler) return null
         if (!harWorkOpPilottilgang) return Condition(clause = "kategori <> 'WORKOP'", params = emptyList())
         return Condition(
-            clause = "(kategori <> 'WORKOP' OR ? = ANY(eiere))",
+            clause = "(kategori <> 'WORKOP' OR ? = ANY(eiere) OR synlig_i_sok = true)",
             params = listOf(SqlParam(navIdent ?: "", ParamType.STRING)),
         )
     }

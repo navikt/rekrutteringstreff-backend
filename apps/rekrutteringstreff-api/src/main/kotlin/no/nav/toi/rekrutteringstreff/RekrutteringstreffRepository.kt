@@ -16,6 +16,7 @@ import no.nav.toi.rekrutteringstreff.dto.RekrutteringstreffDto
 import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.Timestamp
+import java.sql.Types
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.util.*
@@ -74,12 +75,13 @@ class RekrutteringstreffRepository(
         private const val fylkesnummer = "fylkesnummer"
         private const val sistEndret = "sist_endret"
         private const val sistEndretAv = "sist_endret_av"
+        private const val synligISøk = "synlig_i_sok"
         private const val selectTreff = """
             SELECT rt.id, rt.tittel, rt.beskrivelse, rt.kategori, rt.status,
                    rt.opprettet_av_person_navident, rt.opprettet_av_kontor_enhetid,
                    rt.opprettet_av_tidspunkt, rt.fratid, rt.tiltid, rt.svarfrist,
                    rt.gateadresse, rt.postnummer, rt.poststed, rt.kommune, rt.kommunenummer,
-                   rt.fylke, rt.fylkesnummer, rt.sist_endret, rt.sist_endret_av,
+                   rt.fylke, rt.fylkesnummer, rt.sist_endret, rt.sist_endret_av, rt.synlig_i_sok,
                    COALESCE((SELECT array_agg(DISTINCT e.nav_ident)
                              FROM rekrutteringstreff_eier e
                              WHERE e.rekrutteringstreff_id = rt.rekrutteringstreff_id), '{}'::text[]) AS eiere,
@@ -105,8 +107,8 @@ class RekrutteringstreffRepository(
             """
             WITH nytt_treff AS (
                 INSERT INTO $tabellnavn($id,$tittel,$kategori,$status,$opprettetAvPersonNavident,
-                                         $opprettetAvKontorEnhetid,$opprettetAvTidspunkt,$sistEndret,$sistEndretAv)
-                VALUES (?,?,?,?,?,?,?,?,?)
+                                         $opprettetAvKontorEnhetid,$opprettetAvTidspunkt,$sistEndret,$sistEndretAv, $synligISøk)
+                VALUES (?,?,?,?,?,?,?,?,?,?)
                 RETURNING rekrutteringstreff_id, $opprettetAvPersonNavident, $opprettetAvKontorEnhetid, $opprettetAvTidspunkt
             )
             INSERT INTO rekrutteringstreff_eier (rekrutteringstreff_id, nav_ident, kontor_enhetid, lagt_til_tidspunkt, lagt_til_av, eier_navn)
@@ -125,6 +127,7 @@ class RekrutteringstreffRepository(
             setTimestamp(++i, Timestamp.from(Instant.now()))
             setTimestamp(++i, Timestamp.from(Instant.now()))
             setString(++i, dto.opprettetAvPersonNavident)
+            setBoolean(++i, dto.synligISøk ?: (dto.kategori != RekrutteringstreffKategori.WORKOP))
             setString(++i, dto.opprettetAvPersonNavn)
         }.executeQuery().run { next(); getLong(1) }
 
@@ -135,7 +138,7 @@ class RekrutteringstreffRepository(
         connection.prepareStatement(
             """
                 UPDATE $tabellnavn
-                SET $tittel=?, $beskrivelse=?, $fratid=?, $tiltid=?, $svarfrist=?, $gateadresse=?, $postnummer=?, $poststed=?, $kommune=?, $kommunenummer=?, $fylke=?, $fylkesnummer=?, $sistEndret=?, $sistEndretAv=?
+                SET $tittel=?, $beskrivelse=?, $fratid=?, $tiltid=?, $svarfrist=?, $gateadresse=?, $postnummer=?, $poststed=?, $kommune=?, $kommunenummer=?, $fylke=?, $fylkesnummer=?, $synligISøk=COALESCE(?, $synligISøk), $sistEndret=?, $sistEndretAv=?
                 WHERE $id=?
                 """
         ).apply {
@@ -152,6 +155,7 @@ class RekrutteringstreffRepository(
             setString(++i, dto.kommunenummer)
             setString(++i, dto.fylke)
             setString(++i, dto.fylkesnummer)
+            setObject(++i, dto.synligISøk, Types.BOOLEAN)
             setTimestamp(++i, Timestamp.from(Instant.now()))
             setString(++i, oppdatertAv)
             setObject(++i, treff.somUuid)
@@ -507,5 +511,6 @@ class RekrutteringstreffRepository(
         eierOgKontor = JacksonConfig.mapper.readValue(getString("eier_og_kontor")),
         sistEndret = getTimestamp(sistEndret).toInstant().atOslo(),
         sistEndretAv = getString(sistEndretAv) ?: "Ukjent",
+        synligISøk = getBoolean(synligISøk)
     )
 }

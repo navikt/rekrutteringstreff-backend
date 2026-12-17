@@ -111,6 +111,7 @@ class RekrutteringstreffSokKomponenttest {
         status: RekrutteringstreffStatus = RekrutteringstreffStatus.PUBLISERT,
         kontorId: String = "0315",
         kategori: no.nav.toi.rekrutteringstreff.RekrutteringstreffKategori = no.nav.toi.rekrutteringstreff.RekrutteringstreffKategori.REKRUTTERINGSTREFF,
+        synligISøk: Boolean = true,
     ): no.nav.toi.rekrutteringstreff.TreffId =
         db.opprettRekrutteringstreffMedEierOgKontor(
             navIdent = navIdent,
@@ -118,6 +119,7 @@ class RekrutteringstreffSokKomponenttest {
             status = status,
             kontorId = kontorId,
             kategori = kategori,
+            synligISøk = synligISøk,
         )
 
     private fun settTidspunkter(
@@ -830,9 +832,9 @@ class RekrutteringstreffSokKomponenttest {
     }
 
     @Test
-    fun `visning ALLE for vanlig veileder returnerer ikke andres WorkOp`() {
-        opprettTreffMedEier(navIdent = "A123456", tittel = "Mitt WorkOp", kategori = no.nav.toi.rekrutteringstreff.RekrutteringstreffKategori.WORKOP)
-        opprettTreffMedEier(navIdent = "B654321", tittel = "Andres WorkOp", kategori = no.nav.toi.rekrutteringstreff.RekrutteringstreffKategori.WORKOP)
+    fun `visning ALLE for vanlig veileder returnerer ikke andres WorkOp som ikke er synlig i søk`() {
+        opprettTreffMedEier(navIdent = "A123456", tittel = "Mitt WorkOp", kategori = no.nav.toi.rekrutteringstreff.RekrutteringstreffKategori.WORKOP, synligISøk = false)
+        opprettTreffMedEier(navIdent = "B654321", tittel = "Andres WorkOp", kategori = no.nav.toi.rekrutteringstreff.RekrutteringstreffKategori.WORKOP, synligISøk = false)
         opprettTreffMedEier(navIdent = "B654321", tittel = "Andres Rekrutteringstreff", kategori = no.nav.toi.rekrutteringstreff.RekrutteringstreffKategori.REKRUTTERINGSTREFF)
 
         val response = sokGet(
@@ -846,5 +848,21 @@ class RekrutteringstreffSokKomponenttest {
         assertThat(respons.treff.map { it.tittel }).containsExactlyInAnyOrder(
             "Mitt WorkOp", "Andres Rekrutteringstreff"
         )
+    }
+
+    @Test
+    fun `visning ALLE for vanlig veileder returnerer andres WorkOp som er synlig i søk`() {
+        opprettTreffMedEier(navIdent = "B654321", tittel = "Andres synlige WorkOp", kategori = no.nav.toi.rekrutteringstreff.RekrutteringstreffKategori.WORKOP, synligISøk = true)
+        opprettTreffMedEier(navIdent = "B654321", tittel = "Andres skjulte WorkOp", kategori = no.nav.toi.rekrutteringstreff.RekrutteringstreffKategori.WORKOP, synligISøk = false)
+
+        val response = sokGet(
+            queryParams = "?visning=alle",
+            navIdent = "A123456",
+            grupper = listOf(AzureAdRoller.arbeidsgiverrettet),
+        )
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        val respons = mapper.readValue<RekrutteringstreffSokRespons>(response.body())
+        assertThat(respons.treff.map { it.tittel }).containsExactly("Andres synlige WorkOp")
     }
 }
