@@ -9,7 +9,7 @@ logstash-logback-encoder = "9.0"
 junit-jupiter = "6.1.3"
 junit-platform = "6.1.3"
 assertj = "3.27.7"
-rapids-and-rivers = "2026111908531795074794"
+rapids-and-rivers = "2026120808331796715208"
 
 # Sikkerhetsfikser for transitive avhengigheter (logstash-logback-encoder, rapids-and-rivers/kafka-clients og jwks-rsa).
 # Fjern når de som drar dem inn bruker rettede versjoner.
