@@ -1,11 +1,14 @@
 package no.nav.toi
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonUnwrapped
 import tools.jackson.core.exc.StreamReadException
 import tools.jackson.databind.DatabindException
 import io.javalin.http.Context
 import io.javalin.http.ForbiddenResponse
 import io.javalin.http.HttpStatus
+import io.javalin.openapi.OpenApiDescription
+import io.javalin.openapi.OpenApiNullable
 import io.javalin.router.JavalinDefaultRoutingApi
 import io.opentelemetry.api.trace.Span
 import no.nav.arbeidsgiver.toi.logging.TeamLogLogger.Companion.teamlog
@@ -64,6 +67,44 @@ data class ProblemDetails(
         private fun traceIdFraOpenTelemetry(): String = Span.current().spanContext.traceId
     }
 }
+
+/** Problemsvaret når en arbeidsgiver ikke kan slettes, med tallene som stopper slettingen på toppnivå. */
+data class ArbeidsgiverKanIkkeSlettesProblemDetails(
+    @get:JsonUnwrapped val problem: ProblemDetails,
+    val personerIRom: Int,
+    val interesser: Int,
+    val intervjufordelinger: Int,
+    val vurderinger: Int,
+)
+
+/**
+ * Brukes bare i OpenAPI for 409 ved sletting av arbeidsgiver. Generatoren forstår ikke `@JsonUnwrapped`,
+ * så feltene i [ArbeidsgiverKanIkkeSlettesProblemDetails] er gjentatt flatt her.
+ * Tallene mangler når den siste arbeidsgiveren ikke kan slettes.
+ */
+data class ArbeidsgiverKanIkkeSlettesProblemDetailsDokumentasjon(
+    val type: String,
+    val title: String,
+    val status: Int,
+    val detail: String,
+    val instance: String,
+    val timestamp: LocalDateTime,
+    val traceid: String?,
+    val hint: String?,
+    val feil: String?,
+    @get:OpenApiNullable(false)
+    @get:OpenApiDescription("Personer i arbeidsgiverens startrom som stopper slettingen. 0 før møteoppsettet er lagret.")
+    val personerIRom: Int?,
+    @get:OpenApiNullable(false)
+    @get:OpenApiDescription("Antall registrerte interesser for arbeidsgiveren.")
+    val interesser: Int?,
+    @get:OpenApiNullable(false)
+    @get:OpenApiDescription("Antall intervjufordelinger for arbeidsgiveren.")
+    val intervjufordelinger: Int?,
+    @get:OpenApiNullable(false)
+    @get:OpenApiDescription("Antall vurderinger for arbeidsgiveren.")
+    val vurderinger: Int?,
+)
 
 object ExceptionMapping {
 
@@ -156,14 +197,21 @@ object ExceptionMapping {
         }
 
         exception(ArbeidsgiverKanIkkeSlettesException::class.java) { e, ctx ->
+            val registreringer = e.registreringer
             ctx.status(409).json(
-                ProblemDetails.fromThrowable(
-                    throwable = e,
-                    status = HttpStatus.CONFLICT,
-                    ctx = ctx,
-                    melding = e.message,
-                    feil = e.message,
-                    hint = e.lagHint(),
+                ArbeidsgiverKanIkkeSlettesProblemDetails(
+                    problem = ProblemDetails.fromThrowable(
+                        throwable = e,
+                        status = HttpStatus.CONFLICT,
+                        ctx = ctx,
+                        melding = e.message,
+                        feil = e.message,
+                        hint = e.lagHint(),
+                    ),
+                    personerIRom = registreringer.personerIRom,
+                    interesser = registreringer.treffregistreringer.interesser,
+                    intervjufordelinger = registreringer.treffregistreringer.intervjufordelinger,
+                    vurderinger = registreringer.treffregistreringer.vurderinger,
                 )
             )
         }

@@ -60,7 +60,7 @@ endepunkter.
 | Aksel-prinsipp         | Bruk Aksel layout-primitives (`VStack`, `HStack`, `HGrid`, `Box`) med spacing tokens. Nye lokale meldinger bruker `LocalAlert` der det passer.                                                                                                                                                      |
 | Persistering           | Én komplett målkontrakt og stateful MSW-handlere dekker alle seks steg. Backend implementerer den samme kontrakten uten å endre frontendtypene.                                                                                                                                                     |
 | Antall rom             | **Avledet: ett rom per arbeidsgiver.** Det er alltid nok rom tilgjengelig, så antallet oppgis ikke manuelt og vises ikke i skjemaet. Rotasjonslogikken håndterer fortsatt ubalanse, men den oppstår ikke i praksis.                                                                                 |
-| Romfordeling           | **Automatisk** første gang via «Opprett møteplan». I steg 2 kan jobbsøkere flyttes manuelt med dra-og-slipp eller direkte romvalg. «Fordel på nytt» erstatter alle manuelle plasseringer med ny round-robin-fordeling etter bekreftelse.                                                            |
+| Romfordeling           | **Automatisk** ved første oppmøte på et WorkOp-treff med arbeidsgiver, så romnummeret kan skrives på intervjukortet. «Opprett møteplan» beholder fordelingen og oppretter den bare hvis den mangler. I steg 2 kan jobbsøkere flyttes manuelt med dra-og-slipp eller direkte romvalg. «Fordel på nytt» erstatter alle manuelle plasseringer med ny round-robin-fordeling etter bekreftelse.                                                            |
 | Oppmøte-omfang         | Første versjon dekker **kun selve WorkOp-dagen**. Formøte er utenfor omfanget.                                                                                                                                                                                                                      |
 | Oppmøte-lagring        | **Erstattet:** oppmøte lå opprinnelig kun i hendelsene. Det ligger nå i kolonnen `jobbsoker.oppmote`, se [treffgjennomforing-domeneoppdeling.md](treffgjennomforing-domeneoppdeling.md). Egen `JobbsøkerStatus` er fortsatt utenfor omfanget fordi den også krever oppdatering av aktivitetsplanen. |
 | Hvem kan markeres møtt | **Alle** jobbsøkere på lista (ikke begrenset til svarstatus).                                                                                                                                                                                                                                       |
@@ -361,8 +361,9 @@ mening. Det følger dessuten mønsteret treffet ellers bruker for å redigere si
 egne felter (`RedigerPublisertButton`). Fokus flyttes til første felt når
 feltene åpnes, og tilbake til knappen når de lukkes.
 
-Romfordelingen opprettes automatisk ved «Opprett møteplan». Resten av steget er
-en redigerbar arbeidsflate:
+Romfordelingen starter automatisk ved første oppmøte på et WorkOp-treff med
+arbeidsgiver. «Opprett møteplan» beholder den, og oppretter den bare hvis den
+mangler. Resten av steget er en redigerbar arbeidsflate:
 
 - En jobbsøker kan dras til et annet rom. Gyldige målrom markeres visuelt ved
   hover. Målrommet sorteres på deltakernummer, med manglende nummer sist.
@@ -885,8 +886,8 @@ Alle returnerer hele aggregatet:
 
 | Metode | Sti                                            | Funksjon                                                                                                                                                          |
 | ------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PUT    | `/treffgjennomforing/oppmote`                  | Registrer eller angre oppmøte for én jobbsøker. Fjerning blokkeres med `409` hvis personen har interesser eller vurdering.                                                  |
-| PUT    | `/treffgjennomforing/moteoppsett`              | Sett tider. Første gang: opprett full round-robin-fordeling + rotasjon, fase = ROM. Senere: oppdater tidene uten å regenerere. Uendrede tider gir ingen hendelse. Kun WorkOp. |
+| PUT    | `/treffgjennomforing/oppmote`                  | Registrer eller angre oppmøte for én jobbsøker. Første oppmøte på WorkOp med arbeidsgiver starter romfordeling og rotasjon. Fjerning blokkeres med `409` hvis personen har interesser eller vurdering.                                                  |
+| PUT    | `/treffgjennomforing/moteoppsett`              | Sett tider. Første gang: behold romfordelingen fra innsjekken, eller opprett round-robin-fordeling + rotasjon hvis den mangler, fase = ROM. Senere: oppdater tidene uten å regenerere. Uendrede tider gir ingen hendelse. Kun WorkOp. |
 | PUT    | `/treffgjennomforing/romfordeling/{personTreffId}` | Flytt én fremmøtt atomisk til målrommet. Gjentatt kommando er idempotent. Kun WorkOp. |
 | POST   | `/treffgjennomforing/romfordeling/fordel` | Fordel alle fremmøtte på nytt etter bekreftelse. Krever møteoppsett. Kun WorkOp. |
 | PUT    | `/treffgjennomforing/interesse`                | Sett eller fjern ett interessepar, idempotent. Ny interesse legges bakerst blant de inkluderte i intervjufordelingen; trukket interesse fjernes fra begge lister. Fjerning blokkeres med `409` hvis paret har en registrert status. |
@@ -984,11 +985,18 @@ Invarianter backend må håndheve, ikke bare stole på fra frontend:
 - `PUT /moteoppsett` er en vanlig oppdatering, ikke en engangsoperasjon.
   Møtetidene kan endres når som helst uten `409`. Tidene styrer bare timeplanen,
   ikke hvem som sitter hvor, så en endring skal **ikke** regenerere romfordeling,
-  interesser, intervjufordeling eller vurderinger. Første kall — når det ennå ikke
-  finnes rom — oppretter round-robin-fordelingen og rotasjonen og setter fase
-  `ROM`. Senere kall oppdaterer bare de tre tidsfeltene.
+  interesser, intervjufordeling eller vurderinger. Første kall setter fase `ROM`.
+  Finnes det ennå ikke rom, oppretter det round-robin-fordelingen og rotasjonen.
+  Ellers beholdes fordelingen som innsjekken startet. Senere kall oppdaterer bare de tre tidsfeltene.
   Antall rom sendes ikke inn — det beregnes av backend, se
   [Antall rom beregnes, ikke lagres](#antall-rom-beregnes-ikke-lagres).
+- Sletting av en arbeidsgiver gir `409` når arbeidsgiveren har interesser,
+  intervjufordeling eller vurderinger, og når den er den siste. Etter at
+  møteoppsettet er lagret, gir også personer i arbeidsgiverens startrom `409`.
+  Før møteoppsettet er lagret, kan ingen flyttes mellom rom, så da sperrer de ikke.
+  Rommet fjernes, rommene etter får ett lavere nummer, og personene fra det
+  fjernede rommet fordeles i rekkefølge etter deltakernummer til rommet med
+  færrest, med lavest romnummer ved likt antall. De andre beholder rommet sitt.
 - Bare fremmøtte kan få interesser, intervjufordeling og vurdering. En
   vurderingsrad slettes når den er helt tom — ingen vurdering, ingen notater,
   ingen 2. intervju-dato og begge boolean-feltene `false`. Et påbegynt notat
