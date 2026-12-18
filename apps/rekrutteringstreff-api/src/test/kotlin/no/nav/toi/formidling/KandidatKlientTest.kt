@@ -22,13 +22,14 @@ import no.nav.toi.jobbsoker.JobbsøkerStatus
 import no.nav.toi.jobbsoker.PersonTreffId
 import no.nav.toi.rekrutteringstreff.TreffId
 import org.assertj.core.api.Assertions.assertThatCode
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.UUID
 
 /**
- * Kandidat-api svarer 409 både når kandidaten finnes fra før og ved versjonskonflikt på lista.
- * Klienten prøver på nytt, så en konflikt ikke blir tolket som at kandidaten finnes fra før.
+ * Kandidat-api svarer 409 uten body når kandidaten finnes fra før, og 409 med `ProblemDetails` ved versjonskonflikt
+ * på lista. Bare konflikten prøves på nytt, og en konflikt som varer, er en feil.
  */
 @WireMockTest
 class KandidatKlientTest {
@@ -58,10 +59,19 @@ class KandidatKlientTest {
     }
 
     @Test
-    fun `kandidat som allerede er på lista gir 409 i alle forsøk og regnes som lagt til`(wireMock: WireMockRuntimeInfo) {
+    fun `kandidat som allerede er på lista gir 409 uten body og regnes som lagt til uten nytt forsøk`(wireMock: WireMockRuntimeInfo) {
         stubFor(post(urlPathEqualTo(formidlingSti)).willReturn(aResponse().withStatus(409)))
 
         assertThatCode { leggTil(wireMock) }.doesNotThrowAnyException()
+
+        verify(1, postRequestedFor(urlPathEqualTo(formidlingSti)))
+    }
+
+    @Test
+    fun `versjonskonflikt i alle forsøk ved formidling gir feil`(wireMock: WireMockRuntimeInfo) {
+        stubFor(post(urlPathEqualTo(formidlingSti)).willReturn(versjonskonflikt()))
+
+        assertThatThrownBy { leggTil(wireMock) }.isInstanceOf(KandidatKlientException::class.java)
 
         verify(3, postRequestedFor(urlPathEqualTo(formidlingSti)))
     }
@@ -83,12 +93,7 @@ class KandidatKlientTest {
     ) {
         stubFor(
             lagForespørsel().inScenario("konflikt").whenScenarioStateIs(Scenario.STARTED)
-                .willReturn(
-                    aResponse()
-                        .withStatus(409)
-                        .withHeader("Content-Type", "application/problem+json")
-                        .withBody("""{"status":409,"feil":"Noen andre har endret kandidatlisten. Last inn siden på nytt og prøv igjen."}"""),
-                )
+                .willReturn(versjonskonflikt())
                 .willSetStateTo("løst"),
         )
         stubFor(
@@ -96,6 +101,11 @@ class KandidatKlientTest {
                 .willReturn(aResponse().withStatus(status)),
         )
     }
+
+    private fun versjonskonflikt() = aResponse()
+        .withStatus(409)
+        .withHeader("Content-Type", "application/problem+json")
+        .withBody("""{"status":409,"feil":"Noen andre har endret kandidatlisten. Last inn siden på nytt og prøv igjen."}""")
 
     private fun leggTil(wireMock: WireMockRuntimeInfo) =
         klient(wireMock).leggTilPersonerPåKandidatliste(

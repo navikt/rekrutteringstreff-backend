@@ -87,10 +87,10 @@ class KandidatKlient(
             accessToken = accessToken,
             feilmelding = "Feil ved kall mot kandidat-api for å legge kandidat på kandidatliste",
         ) { response ->
-            when (response.statusCode()) {
-                201 -> log.info("Kandidaten ble lagt til på kandidatliste")
-                // Svarer kandidat-api 409 også etter nye forsøk, ligger kandidaten allerede på lista.
-                409 -> log.info("Kandidaten er allerede lagt til på kandidatlisten")
+            when {
+                response.statusCode() == 201 -> log.info("Kandidaten ble lagt til på kandidatliste")
+                response.statusCode() == 409 && !erVersjonskonflikt(response) ->
+                    log.info("Kandidaten er allerede lagt til på kandidatlisten")
                 else -> {
                     val msg =
                         "Kandidaten kunne ikke legges til på kandidatliste ${kandidatlisteId}. StatusKode: ${response.statusCode()}"
@@ -155,11 +155,17 @@ class KandidatKlient(
     }
 
     companion object {
+        /**
+         * Kandidat-api svarer 409 uten body når kandidaten finnes fra før, og 409 med `ProblemDetails` når lista ble
+         * endret samtidig. Bare konflikten prøves på nytt. Kandidat-api leser da lista på nytt.
+         */
+        private fun erVersjonskonflikt(response: HttpResponse<String>): Boolean =
+            response.statusCode() == 409 && !response.body().isNullOrBlank()
+
         private fun withRetry(fetch: () -> HttpResponse<String>): HttpResponse<String> {
-            // 409 kan bety at lista ble endret samtidig. Kandidat-api leser lista på nytt ved neste forsøk.
             fun børRekjøres(response: HttpResponse<String>): Boolean {
                 val status = response.statusCode()
-                return status == 409 || status == 429 || status in 500..599
+                return erVersjonskonflikt(response) || status == 429 || status in 500..599
             }
             val retryConfig = RetryConfig.custom<HttpResponse<String>>()
                 .retryOnResult(::børRekjøres)
