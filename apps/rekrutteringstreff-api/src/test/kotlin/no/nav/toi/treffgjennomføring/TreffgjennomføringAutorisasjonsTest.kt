@@ -96,6 +96,7 @@ class TreffgjennomføringAutorisasjonsTest {
             true,
         ),
         FordelRom(Metode.POST, "/treffgjennomforing/romfordeling/fordel", "{}", true),
+        Romnavn(Metode.PUT, "/treffgjennomforing/romnavn", """{"romnavn":[{"romnummer":1,"navn":"Fjorden"}]}""", true),
         Interesse(
             Metode.PUT,
             "/treffgjennomforing/interesse",
@@ -221,7 +222,7 @@ class TreffgjennomføringAutorisasjonsTest {
     }
 
     @ParameterizedTest(name = "{0} er stengt på et vanlig treff")
-    @EnumSource(Endepunkt::class, names = ["Møteoppsett", "Romfordeling", "FordelRom", "Intervjufordeling", "FordelIntervjuer"])
+    @EnumSource(Endepunkt::class, names = ["Møteoppsett", "Romfordeling", "FordelRom", "Romnavn", "Intervjufordeling", "FordelIntervjuer"])
     fun `WorkOp-steg avvises på et vanlig treff`(endepunkt: Endepunkt) {
         val treff = vanligTreff()
 

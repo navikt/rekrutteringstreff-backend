@@ -40,6 +40,7 @@ class MøteplanRepository {
             rom = if (møteoppsett == null && lagretRom.isEmpty()) emptyList()
                 else normaliserRom(lagretRom, oppmøte, treffkontekst.antallRom),
             arbeidsgiverRekkefølge = hentArbeidsgiverRotasjon(connection, treffkontekst, møteoppsett != null),
+            romnavn = hentRomnavn(connection, treffkontekst.treffDbId),
         )
     }
 
@@ -79,6 +80,38 @@ class MøteplanRepository {
                     .map { (romnummer, jobbsøkere) -> Rom(romnummer, jobbsøkere) }
                     .sortedBy { it.romnummer }
             }
+        }
+    }
+
+    fun hentRomnavn(connection: Connection, treffDbId: Long): Map<Int, String> {
+        val sql = """
+            SELECT n.romnummer, n.navn
+            FROM romnavn n
+            JOIN treffgjennomforing t ON t.treffgjennomforing_id = n.treffgjennomforing_id
+            WHERE t.rekrutteringstreff_id = ?
+        """.trimIndent()
+        return connection.prepareStatement(sql).use { stmt ->
+            stmt.setLong(1, treffDbId)
+            stmt.executeQuery().use { rs -> rs.tilListe { it.getInt(1) to it.getString(2) }.toMap() }
+        }
+    }
+
+    /** Erstatter alle navnene samlet, så to rom kan bytte navn. */
+    fun erstattRomnavn(connection: Connection, treffgjennomføringId: Long, romnavn: Map<Int, String>) {
+        connection.prepareStatement("DELETE FROM romnavn WHERE treffgjennomforing_id = ?").use { stmt ->
+            stmt.setLong(1, treffgjennomføringId)
+            stmt.executeUpdate()
+        }
+        connection.prepareStatement(
+            "INSERT INTO romnavn (treffgjennomforing_id, romnummer, navn) VALUES (?, ?, ?)"
+        ).use { stmt ->
+            romnavn.forEach { (romnummer, navn) ->
+                stmt.setLong(1, treffgjennomføringId)
+                stmt.setInt(2, romnummer)
+                stmt.setString(3, navn)
+                stmt.addBatch()
+            }
+            stmt.executeBatch()
         }
     }
 
@@ -216,6 +249,27 @@ class MøteplanRepository {
             stmt.setLong(1, treffDbId)
             stmt.setInt(2, førsteRomnummer)
             stmt.executeUpdate()
+        }
+
+        fjernRomnavnOgKompakter(connection, førsteRomnummer, treffDbId)
+    }
+
+    /** Navnet følger det fysiske rommet når rommene over får nytt nummer. */
+    private fun fjernRomnavnOgKompakter(connection: Connection, romnummer: Int, treffDbId: Long) {
+        val forTreffet = """
+            treffgjennomforing_id = (
+                SELECT treffgjennomforing_id FROM treffgjennomforing WHERE rekrutteringstreff_id = ?
+            )
+        """.trimIndent()
+        listOf(
+            "DELETE FROM romnavn WHERE $forTreffet AND romnummer = ?",
+            "UPDATE romnavn SET romnummer = romnummer - 1 WHERE $forTreffet AND romnummer > ?",
+        ).forEach { sql ->
+            connection.prepareStatement(sql).use { stmt ->
+                stmt.setLong(1, treffDbId)
+                stmt.setInt(2, romnummer)
+                stmt.executeUpdate()
+            }
         }
     }
 

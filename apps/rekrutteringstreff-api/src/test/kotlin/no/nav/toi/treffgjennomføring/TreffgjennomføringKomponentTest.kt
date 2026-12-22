@@ -1248,6 +1248,118 @@ class TreffgjennomføringKomponentTest {
     }
 
     @Test
+    fun `romnavn kan lagres før møteoppsettet, også på tomt rom, og to rom kan bytte navn`() {
+        val treff = workOpTreff(antallArbeidsgivere = 3)
+        oppmøte(treff, jobbsøker(treff), møtt = true)
+        assertThat(aggregat(treff)["rom"].values()).allSatisfy { rom ->
+            assertThat(rom.has("navn")).isTrue()
+            assertThat(rom["navn"].isNull).isTrue()
+        }
+
+        val svar = romnavn(treff, "  Fjorden ", "Rom 201", null)
+
+        assertThat(svar.statusCode()).withFailMessage(svar.body()).isEqualTo(200)
+        assertThat(visteRomnavn(mapper.readTree(svar.body()))).containsExactly("Fjorden", "Rom 201", null)
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Fjorden", "Rom 201", null)
+
+        assertThat(romnavn(treff, "Rom 201", "Fjorden", null).statusCode()).isEqualTo(200)
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Rom 201", "Fjorden", null)
+    }
+
+    @Test
+    fun `blankt romnavn og rommets eget standardnavn lagres ikke som eget navn`() {
+        val treff = workOpTreff(antallArbeidsgivere = 3)
+        oppmøte(treff, jobbsøker(treff), møtt = true)
+        assertThat(romnavn(treff, "Fjorden", "Vidda", "Skogen").statusCode()).isEqualTo(200)
+
+        assertThat(romnavn(treff, "", "   ", "rOM 3").statusCode()).isEqualTo(200)
+
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly(null, null, null)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+        strings = [
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig romnavn som er for langt"},{"romnummer":2,"navn":null}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig\nnavn"},{"romnummer":2,"navn":null}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig\u0000navn"},{"romnummer":2,"navn":null}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig\u2028navn"},{"romnummer":2,"navn":null}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig\u2029navn"},{"romnummer":2,"navn":null}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig"},{"romnummer":2,"navn":"HEMMELIG"}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"rom 2"},{"romnummer":2,"navn":null}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig"}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig"},{"romnummer":1,"navn":null}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig"},{"romnummer":3,"navn":null}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig"},{"navn":null}]}""",
+            """{"romnavn":[{"romnummer":1,"navn":"Hemmelig"},null]}""",
+            """{"romnavn":[]}""",
+            """{"romnavn":null}""",
+            "{}",
+            "",
+            "ikke json",
+        ]
+    )
+    fun `ugyldige romnavn avvises uten endring og uten å gjengi navnet`(body: String) {
+        val treff = workOpTreff(antallArbeidsgivere = 2)
+        oppmøte(treff, jobbsøker(treff), møtt = true)
+        assertThat(romnavn(treff, "Fjorden", "Vidda").statusCode()).isEqualTo(200)
+
+        val svar = put(treff, "/treffgjennomforing/romnavn", body)
+
+        assertThat(svar.statusCode()).withFailMessage(svar.body()).isEqualTo(400)
+        assertThat(svar.body()).doesNotContainIgnoringCase("hemmelig")
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Fjorden", "Vidda")
+    }
+
+    @Test
+    fun `romnavn på 30 tegn godtas, og romnavn avvises når treffet ikke har rom`() {
+        val treff = workOpTreff()
+        assertThat(romnavn(treff, "Fjorden").statusCode()).isEqualTo(400)
+
+        oppmøte(treff, jobbsøker(treff), møtt = true)
+        val langtNavn = "a".repeat(30)
+        assertThat(romnavn(treff, langtNavn).statusCode()).isEqualTo(200)
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly(langtNavn)
+    }
+
+    @Test
+    fun `romnavn beholdes ved nytt møteoppsett, flytting, angret oppmøte og ny romfordeling`() {
+        val treff = workOpTreff(antallArbeidsgivere = 2)
+        val p1 = jobbsøker(treff, "00000000022")
+        val p2 = jobbsøker(treff, "00000000036")
+        listOf(p1, p2).forEach { oppmøte(treff, it, møtt = true) }
+        assertThat(romnavn(treff, "Fjorden", "Vidda").statusCode()).isEqualTo(200)
+
+        listOf(
+            møteoppsett(treff),
+            møteoppsett(treff, start = "12:00"),
+            flyttTilRom(treff, p1, 2),
+            oppmøte(treff, p2, møtt = false),
+            post(treff, "/treffgjennomforing/romfordeling/fordel"),
+        ).forEach { svar ->
+            assertThat(svar.statusCode()).withFailMessage(svar.body()).isEqualTo(200)
+            assertThat(visteRomnavn(mapper.readTree(svar.body()))).containsExactly("Fjorden", "Vidda")
+        }
+    }
+
+    @Test
+    fun `romnavn følger rommet når en arbeidsgiver i midten slettes, og nytt rom får ikke navn`() {
+        val treff = workOpTreff(antallArbeidsgivere = 5)
+        val annetTreff = workOpTreff(antallArbeidsgivere = 5)
+        listOf(treff, annetTreff).forEach {
+            oppmøte(it, jobbsøker(it), møtt = true)
+            assertThat(romnavn(it, "Fjorden", "Vidda", "Skogen", "Elva", "Toppen").statusCode()).isEqualTo(200)
+        }
+
+        assertThat(slettArbeidsgiver(treff, aktiveArbeidsgivere(treff)[1]).statusCode()).isEqualTo(204)
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Fjorden", "Skogen", "Elva", "Toppen")
+
+        opprettArbeidsgiverViaApi(treff, "000000001")
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Fjorden", "Skogen", "Elva", "Toppen", null)
+        assertThat(visteRomnavn(aggregat(annetTreff))).containsExactly("Fjorden", "Vidda", "Skogen", "Elva", "Toppen")
+    }
+
+    @Test
     fun `intervjufordeling må inneholde nøyaktig de interesserte`() {
         val treff = workOpTreff()
         val interessert = jobbsøker(treff, "00000000022")
@@ -1757,6 +1869,7 @@ class TreffgjennomføringKomponentTest {
         val kall = listOf(
             "/treffgjennomforing/oppmote" to """{"personTreffId":"$person","møtt":true}""",
             "/treffgjennomforing/romfordeling/$person" to """{"romnummer":1}""",
+            "/treffgjennomforing/romnavn" to """{"romnavn":[{"romnummer":1,"navn":"Fjorden"}]}""",
             "/treffgjennomforing/interesse" to """{"personTreffId":"$person","arbeidsgiverTreffId":"$ag","interessert":true}""",
             "/treffgjennomforing/intervjufordeling" to """{"arbeidsgiverTreffId":"$ag","inkludertePersonTreffIder":["$person"]}""",
             "/oppfolging/vurderinger" to """{"personTreffId":"$person","arbeidsgiverTreffId":"$ag","vurderingsstatus":"AKTUELL"}""",
@@ -2160,6 +2273,15 @@ class TreffgjennomføringKomponentTest {
 
     private fun flyttTilRom(treffId: TreffId, personTreffId: PersonTreffId, romnummer: Int): HttpResponse<String> =
         put(treffId, "/treffgjennomforing/romfordeling/${personTreffId.somString}", """{"romnummer":$romnummer}""")
+
+    /** Navnene gjelder rom 1, 2, 3 og så videre. */
+    private fun romnavn(treffId: TreffId, vararg navn: String?): HttpResponse<String> {
+        val rom = navn.mapIndexed { indeks, verdi -> mapOf("romnummer" to indeks + 1, "navn" to verdi) }
+        return put(treffId, "/treffgjennomforing/romnavn", mapper.writeValueAsString(mapOf("romnavn" to rom)))
+    }
+
+    private fun visteRomnavn(aggregat: JsonNode): List<String?> =
+        aggregat["rom"].values().map { rom -> rom["navn"].takeUnless { it.isNull }?.asString() }
 
     private fun slettArbeidsgiver(treffId: TreffId, arbeidsgiverTreffId: ArbeidsgiverTreffId): HttpResponse<String> = send(
         HttpRequest.newBuilder().DELETE(),

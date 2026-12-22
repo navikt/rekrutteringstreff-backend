@@ -52,6 +52,7 @@ Følgende nye opplysninger inngår i treffgjennomføringen:
 
 - registrert oppmøte og deltakernummer
 - rom- og intervjufordeling
+- egne navn på rommene, som er fritekst
 - interesse mellom jobbsøker og arbeidsgiver
 - arbeidsgivers og jobbsøkerens vurderinger
 - vurderingsnotater, avtalt intervju og registrert jobbtilbud
@@ -466,6 +467,12 @@ Utskrifter kan også komme på avveie.
 - Deltakernummeret er fortløpende i den rekkefølgen oppmøtet registreres. Det
   er ikke tilfeldig.
 - Utskriftene har ikke tidspunkt.
+
+**Status 22.12.26:** Arrangøren kan gi rommene egne navn, som også brukes på
+utskriftene. Romnavn er et fritekstfelt på maks 30 tegn og er bare ment for navn
+på lokaler. Løsningen kontrollerer ikke om teksten inneholder personopplysninger.
+Hjelpeteksten ved feltet ber arrangøren om ikke å skrive personopplysninger.
+Romnavn logges ikke og står ikke i hendelser.
 
 **Restrisiko:** Deltakere og arbeidsgivere i samme lokale kan fortsatt koble
 nummer og initialer til en person.

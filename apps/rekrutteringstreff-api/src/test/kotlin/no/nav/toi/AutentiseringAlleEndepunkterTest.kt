@@ -126,6 +126,7 @@ class AutentiseringAlleEndepunkterTest {
         LagreMøteoppsett(Metode.PUT, "/api/rekrutteringstreff/{id}/treffgjennomforing/moteoppsett"),
         FlyttRom(Metode.PUT, "/api/rekrutteringstreff/{id}/treffgjennomforing/romfordeling/{personTreffId}"),
         FordelRomPåNytt(Metode.POST, "/api/rekrutteringstreff/{id}/treffgjennomforing/romfordeling/fordel"),
+        LagreRomnavn(Metode.PUT, "/api/rekrutteringstreff/{id}/treffgjennomforing/romnavn"),
         SettInteresse(Metode.PUT, "/api/rekrutteringstreff/{id}/treffgjennomforing/interesse"),
         LagreIntervjufordeling(Metode.PUT, "/api/rekrutteringstreff/{id}/treffgjennomforing/intervjufordeling"),
         FordelIntervjuer(Metode.POST, "/api/rekrutteringstreff/{id}/treffgjennomforing/intervjufordeling/fordel"),
