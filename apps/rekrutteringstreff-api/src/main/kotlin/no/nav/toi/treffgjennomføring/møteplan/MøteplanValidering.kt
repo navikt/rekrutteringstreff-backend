@@ -10,6 +10,7 @@ object MøteplanValidering {
 
     private const val MAKS_LENGDE_ROMNAVN = 30
     private val KLOKKESLETT = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+    private val MELLOMROM = Regex("\\p{Zs}+")
     private val UGYLDIGE_TEGNTYPER = setOf(
         CharCategory.CONTROL,
         CharCategory.LINE_SEPARATOR,
@@ -48,7 +49,8 @@ object MøteplanValidering {
     /** Null når rommet skal vises med standardnavnet, så navnet følger romnummeret hvis det endres. */
     private fun egetRomnavn(romnummer: Int, navn: String?): String? {
         // NFC gir «å» samme form enten den er skrevet som ett tegn eller som «a» med løst ringtegn.
-        val trimmet = Normalizer.normalize(navn.orEmpty(), Normalizer.Form.NFC).trim()
+        // Gjentatte og harde mellomrom vises som ett vanlig mellomrom, så de lagres også slik.
+        val trimmet = Normalizer.normalize(navn.orEmpty(), Normalizer.Form.NFC).replace(MELLOMROM, " ").trim()
         if (trimmet.length > MAKS_LENGDE_ROMNAVN) {
             throw BadRequestResponse("Navnet på rom $romnummer kan ikke være lengre enn $MAKS_LENGDE_ROMNAVN tegn")
         }

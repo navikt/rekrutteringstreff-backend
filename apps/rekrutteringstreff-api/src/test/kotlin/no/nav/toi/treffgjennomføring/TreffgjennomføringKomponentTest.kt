@@ -1334,6 +1334,18 @@ class TreffgjennomføringKomponentTest {
     }
 
     @Test
+    fun `gjentatte og harde mellomrom i romnavn lagres som ett vanlig mellomrom`() {
+        val treff = workOpTreff(antallArbeidsgivere = 2)
+        oppmøte(treff, jobbsøker(treff), møtt = true)
+
+        assertThat(romnavn(treff, "Store  \u00a0 salen", "Rom  2").statusCode()).isEqualTo(200)
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Store salen", null)
+
+        assertThat(romnavn(treff, "Rom  2", null).statusCode()).isEqualTo(400)
+        assertThat(romnavn(treff, "Rom\u00a02", null).statusCode()).isEqualTo(400)
+    }
+
+    @Test
     fun `romnavn beholdes ved nytt møteoppsett, flytting, angret oppmøte og ny romfordeling`() {
         val treff = workOpTreff(antallArbeidsgivere = 2)
         val p1 = jobbsøker(treff, "00000000022")
