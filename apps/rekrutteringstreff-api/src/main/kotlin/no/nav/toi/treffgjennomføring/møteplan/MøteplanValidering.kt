@@ -3,6 +3,7 @@ package no.nav.toi.treffgjennomføring.møteplan
 import io.javalin.http.BadRequestResponse
 import no.nav.toi.treffgjennomføring.dto.MøteoppsettRequestDto
 import no.nav.toi.treffgjennomføring.dto.RomnavnRequestDto
+import java.text.Normalizer
 import java.time.LocalTime
 
 object MøteplanValidering {
@@ -46,7 +47,8 @@ object MøteplanValidering {
 
     /** Null når rommet skal vises med standardnavnet, så navnet følger romnummeret hvis det endres. */
     private fun egetRomnavn(romnummer: Int, navn: String?): String? {
-        val trimmet = navn?.trim().orEmpty()
+        // NFC gir «å» samme form enten den er skrevet som ett tegn eller som «a» med løst ringtegn.
+        val trimmet = Normalizer.normalize(navn.orEmpty(), Normalizer.Form.NFC).trim()
         if (trimmet.length > MAKS_LENGDE_ROMNAVN) {
             throw BadRequestResponse("Navnet på rom $romnummer kan ikke være lengre enn $MAKS_LENGDE_ROMNAVN tegn")
         }

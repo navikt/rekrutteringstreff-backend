@@ -1323,6 +1323,17 @@ class TreffgjennomføringKomponentTest {
     }
 
     @Test
+    fun `å skrevet med løst ringtegn lagres som vanlig å og regnes som samme romnavn`() {
+        val treff = workOpTreff(antallArbeidsgivere = 2)
+        oppmøte(treff, jobbsøker(treff), møtt = true)
+
+        assertThat(romnavn(treff, "Bla\u030a", "a".repeat(29) + "a\u030a").statusCode()).isEqualTo(200)
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Bl\u00e5", "a".repeat(29) + "\u00e5")
+
+        assertThat(romnavn(treff, "Bl\u00e5", "Bla\u030a").statusCode()).isEqualTo(400)
+    }
+
+    @Test
     fun `romnavn beholdes ved nytt møteoppsett, flytting, angret oppmøte og ny romfordeling`() {
         val treff = workOpTreff(antallArbeidsgivere = 2)
         val p1 = jobbsøker(treff, "00000000022")
