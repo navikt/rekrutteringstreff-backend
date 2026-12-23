@@ -82,7 +82,7 @@ jobs:
           echo "baseimage-digest=$baseimage_digest" >> "$GITHUB_OUTPUT"
           echo "baseimage-digest-pinned-ref=$BASEIMAGE_TAGGED_REF@$baseimage_digest" >> "$GITHUB_OUTPUT"
       - name: Push docker image to GAR
-        uses: nais/docker-build-push@2d2b0a7193e65422b7f0355d4afb445e0a8b2cc3 # v0
+        uses: nais/docker-build-push@2cbd64fdee88210aa12d6e871b4672f036a55ee7 # v0
         id: docker-build-push
         with:
           team: toi
