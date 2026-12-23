@@ -7,19 +7,19 @@ application {
     mainClass.set("no.nav.toi.AppKt")
 }
 
-val flywayVersion = "13.14.0"
+val flywayVersion = "13.15.0"
 val postgresVersion = "42.7.15"
 val hikariVersion = "7.1.0"
 val testContainerVersion = "2.0.5"
 val javalinVersion = "7.3.0"
-val micrometerVersion = "1.18.0"
-val jackson2Version = "2.23.0"
+val micrometerVersion = "1.18.1"
+val jackson2Version = "2.23.1"
 val opentelemetryLogbackMdcVersion = "2.26.0-alpha"
 val openTelemetryAnnotationsVersion = "2.34.0"
 
 dependencies {
     implementation(project(":technical-libs:logging"))
-    implementation("tools.jackson.module:jackson-module-kotlin:3.3.0")
+    implementation("tools.jackson.module:jackson-module-kotlin:3.3.1")
     // Align Jackson 2 retained transitively through Auth0.
     implementation(platform("com.fasterxml.jackson:jackson-bom:$jackson2Version"))
     implementation("io.javalin:javalin:${javalinVersion}")
@@ -32,7 +32,7 @@ dependencies {
     implementation("org.postgresql:postgresql:$postgresVersion")
     implementation("com.zaxxer:HikariCP:$hikariVersion")
     implementation("com.auth0:java-jwt:4.6.2")
-    implementation("com.auth0:jwks-rsa:0.24.2")
+    implementation("com.auth0:jwks-rsa:0.24.3")
     implementation("io.opentelemetry.instrumentation:opentelemetry-logback-mdc-1.0:${opentelemetryLogbackMdcVersion}")
     implementation("io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations:${openTelemetryAnnotationsVersion}")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
