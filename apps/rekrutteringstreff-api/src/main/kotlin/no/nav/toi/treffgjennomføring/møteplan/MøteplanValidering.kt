@@ -46,7 +46,10 @@ object MøteplanValidering {
         return egneNavn
     }
 
-    /** Null når rommet skal vises med standardnavnet, så navnet følger romnummeret hvis det endres. */
+    /**
+     * Null når feltet er tomt. «Rom 2» er et eget navn også på rom 2, for skiltet på døra er det
+     * samme selv om rommet får nytt nummer.
+     */
     private fun egetRomnavn(romnummer: Int, navn: String?): String? {
         // NFC gir «å» samme form enten den er skrevet som ett tegn eller som «a» med løst ringtegn.
         // Gjentatte og harde mellomrom vises som ett vanlig mellomrom, så de lagres også slik.
@@ -57,7 +60,7 @@ object MøteplanValidering {
         if (trimmet.any { it.category in UGYLDIGE_TEGNTYPER }) {
             throw BadRequestResponse("Navnet på rom $romnummer kan ikke ha linjeskift eller kontrolltegn")
         }
-        return trimmet.takeUnless { it.isEmpty() || it.equals(standardnavn(romnummer), ignoreCase = true) }
+        return trimmet.takeUnless { it.isEmpty() }
     }
 
     private fun standardnavn(romnummer: Int) = "Rom $romnummer"

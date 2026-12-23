@@ -1267,14 +1267,28 @@ class TreffgjennomføringKomponentTest {
     }
 
     @Test
-    fun `blankt romnavn og rommets eget standardnavn lagres ikke som eget navn`() {
+    fun `blankt romnavn lagres ikke som eget navn`() {
         val treff = workOpTreff(antallArbeidsgivere = 3)
         oppmøte(treff, jobbsøker(treff), møtt = true)
         assertThat(romnavn(treff, "Fjorden", "Vidda", "Skogen").statusCode()).isEqualTo(200)
 
-        assertThat(romnavn(treff, "", "   ", "rOM 3").statusCode()).isEqualTo(200)
+        assertThat(romnavn(treff, "", "   ", null).statusCode()).isEqualTo(200)
 
         assertThat(visteRomnavn(aggregat(treff))).containsExactly(null, null, null)
+    }
+
+    @Test
+    fun `eget navn som er likt standardnavnet, beholdes når rommet får nytt nummer`() {
+        val treff = workOpTreff(antallArbeidsgivere = 3)
+        oppmøte(treff, jobbsøker(treff), møtt = true)
+        assertThat(romnavn(treff, "Vest", "Øst", "Rom 2").statusCode()).isEqualTo(200)
+
+        assertThat(slettArbeidsgiver(treff, aktiveArbeidsgivere(treff)[0]).statusCode()).isEqualTo(204)
+        assertThat(romnavn(treff, "Østfløy", "Rom 2").statusCode()).isEqualTo(200)
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Østfløy", "Rom 2")
+
+        assertThat(slettArbeidsgiver(treff, aktiveArbeidsgivere(treff)[0]).statusCode()).isEqualTo(204)
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Rom 2")
     }
 
     @ParameterizedTest(name = "{0}")
@@ -1339,7 +1353,7 @@ class TreffgjennomføringKomponentTest {
         oppmøte(treff, jobbsøker(treff), møtt = true)
 
         assertThat(romnavn(treff, "Store  \u00a0 salen", "Rom  2").statusCode()).isEqualTo(200)
-        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Store salen", null)
+        assertThat(visteRomnavn(aggregat(treff))).containsExactly("Store salen", "Rom 2")
 
         assertThat(romnavn(treff, "Rom  2", null).statusCode()).isEqualTo(400)
         assertThat(romnavn(treff, "Rom\u00a02", null).statusCode()).isEqualTo(400)

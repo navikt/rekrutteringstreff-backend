@@ -990,9 +990,9 @@ Invarianter backend må håndheve, ikke bare stole på fra frontend:
 - `PUT /romnavn` krever nøyaktig rommene `1..antallRom`, hvert rom én gang.
   Navnet trimmes og kan ha maks 30 tegn, uten linjeskift eller kontrolltegn.
   To rom kan ikke vises med samme navn, uansett store og små bokstaver. Blankt
-  navn og rommets eget standardnavn lagres ikke. Feilmeldingene gjengir ikke
-  navnet. Når et rom fjernes, følger navnene på de andre rommene med til de nye
-  numrene.
+  navn lagres ikke, men «Rom 2» på rom 2 lagres som eget navn. Feilmeldingene
+  gjengir ikke navnet. Når et rom fjernes, følger navnene på de andre rommene
+  med til de nye numrene.
 - `PUT /moteoppsett` er en vanlig oppdatering, ikke en engangsoperasjon.
   Møtetidene kan endres når som helst uten `409`. Tidene styrer bare timeplanen,
   ikke hvem som sitter hvor, så en endring skal **ikke** regenerere romfordeling,

@@ -122,8 +122,8 @@ Rom og rotasjon:
 - Lista med romnavn må ha alle rommene, hvert rom én gang. Navn kan ha maks 30 tegn og
   ikke linjeskift eller kontrolltegn. To rom kan ikke vises med samme navn, uansett store
   og små bokstaver. Feil gir 400, og meldingen gjengir ikke navnet.
-- Blankt navn og rommets eget standardnavn gir `null`. `romnavn` har bare rader for rom med
-  eget navn.
+- Blankt navn gir `null`. `romnavn` har bare rader for rom med eget navn. Skriver arrangøren
+  «Rom 2» på rom 2, er det også et eget navn, så det beholdes når rommet får nytt nummer.
 - Romnavnet følger rommet. Slettes en arbeidsgiver, forsvinner navnet på rommet som
   fjernes, og navnene på rommene etter flyttes ett nummer ned. Et nytt rom har ikke navn.
   «Fordel på nytt», flytting og endret oppmøte påvirker ikke navnene.
