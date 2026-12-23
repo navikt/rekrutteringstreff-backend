@@ -25,6 +25,7 @@ import no.nav.toi.treffgjennomføring.dto.GjennomføringJobbsøkersideDto
 import no.nav.toi.treffgjennomføring.dto.InteresseRequestDto
 import no.nav.toi.treffgjennomføring.dto.MøteoppsettRequestDto
 import no.nav.toi.treffgjennomføring.dto.OppmøteRequestDto
+import no.nav.toi.treffgjennomføring.dto.RomnavnRequestDto
 import no.nav.toi.treffgjennomføring.dto.StegRequestDto
 import no.nav.toi.treffgjennomføring.dto.TreffgjennomføringDto
 import no.nav.toi.treffgjennomføring.matching.MatchingService
@@ -48,6 +49,7 @@ class TreffgjennomføringController(
         const val MØTEOPPSETT = "$skrivPath/moteoppsett"
         const val FLYTT_JOBBSØKER_ROM = "$skrivPath/romfordeling/{personTreffId}"
         const val FORDEL_ROM = "$skrivPath/romfordeling/fordel"
+        const val ROMNAVN = "$skrivPath/romnavn"
         const val INTERESSE = "$skrivPath/interesse"
         const val INTERVJUFORDELING = "$skrivPath/intervjufordeling"
         const val FORDEL_INTERVJUER = "$INTERVJUFORDELING/fordel"
@@ -66,7 +68,7 @@ class TreffgjennomføringController(
               "varighetPerMøteMinutter": 15,
               "oppmøte": ["$PERSON_ID"],
               "deltakernummer": [{"personTreffId": "$PERSON_ID", "deltakernummer": 1}],
-              "rom": [{"romnummer": 1, "jobbsøkere": ["$PERSON_ID"]}],
+              "rom": [{"romnummer": 1, "navn": "Fjorden", "jobbsøkere": ["$PERSON_ID"]}],
               "arbeidsgiverRekkefølge": [{"arbeidsgiverTreffId": "$ARBEIDSGIVER_ID", "førsteRomnummer": 1}],
               "interesser": [{"personTreffId": "$PERSON_ID", "arbeidsgiverTreffId": "$ARBEIDSGIVER_ID"}],
               "intervjufordelinger": [{
@@ -93,6 +95,7 @@ class TreffgjennomføringController(
         routes.put(MØTEOPPSETT, møteoppsettHandler())
         routes.put(FLYTT_JOBBSØKER_ROM, flyttJobbsøkerRomHandler())
         routes.post(FORDEL_ROM, fordelRomHandler())
+        routes.put(ROMNAVN, romnavnHandler())
         routes.put(INTERESSE, interesseHandler())
         routes.put(INTERVJUFORDELING, intervjufordelingHandler())
         routes.post(FORDEL_INTERVJUER, fordelIntervjuerHandler())
@@ -257,6 +260,30 @@ class TreffgjennomføringController(
     )
     private fun fordelRomHandler() = skrivHandler { _, treffId, _ ->
         møteplanService.fordelRomPåNytt(treffId)
+    }
+
+    @OpenApi(
+        summary = "Gi rommene egne navn. Kun WorkOp",
+        description = "Erstatter alle romnavnene samlet. Lista må ha alle treffets rom, hvert rom én gang. " +
+            "Navn kan ha maks 30 tegn. Tomt navn eller null gir standardnavnet «Rom N». To rom kan ikke vises med samme navn. " +
+            "Rommene finnes fra første innsjekk, og møteoppsettet trenger ikke å være lagret.",
+        operationId = "lagreRomnavn",
+        security = [OpenApiSecurity(name = "BearerAuth")],
+        pathParams = [OpenApiParam(name = "id", type = UUID::class, required = true)],
+        requestBody = OpenApiRequestBody(content = [OpenApiContent(
+            from = RomnavnRequestDto::class,
+            example = """{"romnavn": [{"romnummer": 1, "navn": "Fjorden"}, {"romnummer": 2, "navn": null}]}""",
+        )]),
+        responses = [
+            OpenApiResponse(status = "200", content = [OpenApiContent(from = TreffgjennomføringDto::class, example = AGGREGAT_EKSEMPEL)]),
+            OpenApiResponse(status = "400", description = "Ugyldig navn eller romliste, treffet har ingen rom, eller treffet er ikke WorkOp."),
+            OpenApiResponse(status = "403", description = "Bruker er ikke eier eller utvikler."),
+        ],
+        path = ROMNAVN,
+        methods = [HttpMethod.PUT],
+    )
+    private fun romnavnHandler() = skrivHandler { ctx, treffId, _ ->
+        møteplanService.lagreRomnavn(treffId, ctx.bodyAsClass<RomnavnRequestDto>())
     }
 
     @OpenApi(

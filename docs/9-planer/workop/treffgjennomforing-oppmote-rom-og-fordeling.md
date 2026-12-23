@@ -381,6 +381,9 @@ mangler. Resten av steget er en redigerbar arbeidsflate:
   vises «Tilstanden er ubekreftet» og «Hent på nytt». Kø og redigering venter
   på bekreftet servertilstand; mutasjonen sendes ikke automatisk på nytt.
   Ikke påstå at en operasjon ble tilbakestilt når svaret kan ha gått tapt.
+- Arrangøren kan gi rommene egne navn, så de stemmer med skiltene på dørene.
+  `PUT /treffgjennomforing/romnavn` erstatter alle navnene samlet. Rom uten eget
+  navn vises som «Rom N».
 - **«Fordel på nytt»** krever bekreftelse og erstatter alle manuelle plasseringer
   med en ny, full round-robin-fordeling. Interesser, intervjufordeling og vurderinger
   beholdes.
@@ -801,7 +804,7 @@ også skriveoperasjonene, som alltid returnerer hele treffgjennomføringen.
 | DTO                                | Felt                                                                                                                         | Merknad                                                                                               |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `DeltakernummerDto`                | `personTreffId`, `nummer`                                                                                                    | 1-basert, blir ledig når oppmøtet fjernes                                                             |
-| `RomDto`                           | `romnummer`, `jobbsøkere`                                                                                                    | Romnummer er 1-basert                                                                                 |
+| `RomDto`                           | `romnummer`, `navn`, `jobbsøkere`                                                                                            | Romnummer er 1-basert. `navn` er `null` når rommet vises som «Rom N»                                  |
 | `ArbeidsgiverRotasjonDto`          | `arbeidsgiverTreffId`, `startposisjon`                                                                                       | 0-basert; er den ≥ antall rom, står arbeidsgiveren på venteplass                                      |
 | `InteresseDto`                     | `personTreffId`, `arbeidsgiverTreffId`                                                                                       | Rent par, ingen tilleggsdata                                                                          |
 | `ArbeidsgiverIntervjufordelingDto` | `arbeidsgiverTreffId`, `inkludertePersonTreffIder`, `ekskludertePersonTreffIder`                                             | **Rekkefølgen i den inkluderte lista er plassnummeret.** Den er data, ikke presentasjon               |
@@ -890,6 +893,7 @@ Alle returnerer hele aggregatet:
 | PUT    | `/treffgjennomforing/moteoppsett`              | Sett tider. Første gang: behold romfordelingen fra innsjekken, eller opprett round-robin-fordeling + rotasjon hvis den mangler, fase = ROM. Senere: oppdater tidene uten å regenerere. Uendrede tider gir ingen hendelse. Kun WorkOp. |
 | PUT    | `/treffgjennomforing/romfordeling/{personTreffId}` | Flytt én fremmøtt atomisk til målrommet. Gjentatt kommando er idempotent. Kun WorkOp. |
 | POST   | `/treffgjennomforing/romfordeling/fordel` | Fordel alle fremmøtte på nytt etter bekreftelse. Krever møteoppsett. Kun WorkOp. |
+| PUT    | `/treffgjennomforing/romnavn` | Erstatt navnene på alle rommene. Krever at rommene finnes, men ikke møteoppsett. Skriver ingen hendelse. Kun WorkOp. |
 | PUT    | `/treffgjennomforing/interesse`                | Sett eller fjern ett interessepar, idempotent. Ny interesse legges bakerst blant de inkluderte i intervjufordelingen; trukket interesse fjernes fra begge lister. Fjerning blokkeres med `409` hvis paret har en registrert status. |
 | PUT    | `/treffgjennomforing/intervjufordeling`        | Lagre rekkefølge over og under sperrelinjen for én arbeidsgiver. Brukes ved manuell dra-og-slipp. Listene må til sammen inneholde nøyaktig de som har interesse for arbeidsgiveren, ellers `409`. Kun WorkOp. |
 | POST   | `/treffgjennomforing/intervjufordeling/fordel` | Fordel intervjuene på nytt. Tom body — alt som trengs er lagret. Erstatter hele fordelingen i én transaksjon. Kun WorkOp.                                         |
@@ -909,6 +913,7 @@ selvsagt plass.
 | `PUT /treffgjennomforing/moteoppsett`               | eget objekt                                    | `starttidspunkt` (`HH:mm`), `varighetPerMøteMinutter` (minst 1)          |
 | `PUT /treffgjennomforing/romfordeling/{personTreffId}` | eget objekt | `romnummer` (minst 1, må finnes i møteplanen) |
 | `POST /treffgjennomforing/romfordeling/fordel` | tom | Alt som trengs er allerede lagret |
+| `PUT /treffgjennomforing/romnavn` | eget objekt | `romnavn`: liste med `romnummer` og `navn` (maks 30 tegn eller `null`), ett element per rom |
 | `PUT /treffgjennomforing/interesse`                 | eget objekt                                    | `personTreffId`, `arbeidsgiverTreffId`, `interessert`                    |
 | `PUT /treffgjennomforing/intervjufordeling`         | **`ArbeidsgiverIntervjufordelingDto` direkte** | Ikke innpakket                                                           |
 | `POST /treffgjennomforing/intervjufordeling/fordel` | tom                                            | Alt som trengs er allerede lagret                                        |
@@ -982,6 +987,12 @@ Invarianter backend må håndheve, ikke bare stole på fra frontend:
   opprettet møteoppsett og et eksisterende målrom. Backend leser og normaliserer
   dagens fordeling under trefflåsen før én person flyttes; øvrige plasseringer
   bevares, også beregnede plasseringer uten lagret romrad.
+- `PUT /romnavn` krever nøyaktig rommene `1..antallRom`, hvert rom én gang.
+  Navnet trimmes og kan ha maks 30 tegn, uten linjeskift eller kontrolltegn.
+  To rom kan ikke vises med samme navn, uansett store og små bokstaver. Blankt
+  navn lagres ikke, men «Rom 2» på rom 2 lagres som eget navn. Feilmeldingene
+  gjengir ikke navnet. Når et rom fjernes, følger navnene på de andre rommene
+  med til de nye numrene.
 - `PUT /moteoppsett` er en vanlig oppdatering, ikke en engangsoperasjon.
   Møtetidene kan endres når som helst uten `409`. Tidene styrer bare timeplanen,
   ikke hvem som sitter hvor, så en endring skal **ikke** regenerere romfordeling,
@@ -1104,7 +1115,8 @@ migrasjon og uten å fjerne noe. Frontend er allerede lagt om til de nye feltene
 
 #### Database
 
-Én ny migrasjon, `V14__treffgjennomforing.sql`, med ni tabeller:
+Én ny migrasjon, `V14__treffgjennomforing.sql`, med ni tabeller. `romnavn` kom senere, i
+`V24__romnavn.sql`:
 
 | Tabell                    | Innhold                                                                                                                         | Variant |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -1113,6 +1125,7 @@ migrasjon og uten å fjerne noe. Frontend er allerede lagt om til de nye feltene
 | `deltakernumre`          | `rekrutteringstreff_id`, `jobbsoker_id`, `nummer` — unik på (treff, nummer) og (treff, jobbsoker)                               | WorkOp  |
 | `jobbsoker_rom_tildeling` | `rekrutteringstreff_id`, `jobbsoker_id`, `romnummer`                                                                            | WorkOp  |
 | `arbeidsgiver_rotasjon`   | `arbeidsgiver_id`, `start_posisjon`                                                                                             | WorkOp  |
+| `romnavn`                 | `treffgjennomforing_id`, `romnummer`, `navn`. Unik på (treffgjennomføring, romnummer). Bare rom med eget navn har rad           | WorkOp  |
 | `interesse`               | `jobbsoker_id`, `arbeidsgiver_id`                                                                                               | Begge   |
 | `intervju_fordeling`      | `jobbsoker_id`, `arbeidsgiver_id`, plassering og om jobbsøkeren er inkludert                                                    | WorkOp  |
 | `vurdering`               | `jobbsoker_id`, `arbeidsgiver_id`, nullable `vurdering`, `andregangsintervju`, nullable `andregangsintervju_dato`, `jobbtilbud` | Begge   |
@@ -1150,7 +1163,7 @@ rad. Oppdelingen følger treffgjennomføringens egne steg, så hvert diagram sva
 spørsmål og får plass på skjermen. Tabelloversikten over viser helheten.
 
 `rekrutteringstreff`, `jobbsoker` og `arbeidsgiver` er eksisterende tabeller og
-vises uten felter. Bare de ni under `V14` er nye.
+vises uten felter. Ni av tabellene kom i `V14`, og `romnavn` kom i `V24`.
 
 **1. Rammen rundt dagen** — treffgjennomføringen selv, tidene og hvor arbeidsgiverne starter
 
@@ -1158,6 +1171,7 @@ vises uten felter. Bare de ni under `V14` er nye.
 erDiagram
     rekrutteringstreff ||--o| treffgjennomforing : "har"
     treffgjennomforing ||--o| moteoppsett : "kan ha"
+    treffgjennomforing ||--o{ romnavn : "kan ha"
     arbeidsgiver ||--o| arbeidsgiver_rotasjon : "roterer etter"
     treffgjennomforing {
         bigserial treffgjennomforing_id PK
@@ -1169,6 +1183,12 @@ erDiagram
         bigint treffgjennomforing_id FK, UK "Ett oppsett per treffgjennomføring"
         time start_tidspunkt "Første møte"
         int varighet_min "Per møte, minst 1"
+    }
+    romnavn {
+        bigserial romnavn_id PK
+        bigint treffgjennomforing_id FK "Unik sammen med romnummer"
+        int romnummer "1-basert"
+        text navn "Fritekst, 1 til 30 tegn"
     }
     arbeidsgiver_rotasjon {
         bigserial arbeidsgiver_rotasjon_id PK

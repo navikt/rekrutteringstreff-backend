@@ -15,7 +15,7 @@ private val KLOKKESLETT = DateTimeFormatter.ofPattern("HH:mm")
 
 data class DeltakernummerDto(val personTreffId: String, val deltakernummer: Int)
 
-data class RomDto(val romnummer: Int, val jobbsøkere: List<String>)
+data class RomDto(val romnummer: Int, val navn: String?, val jobbsøkere: List<String>)
 
 data class ArbeidsgiverRotasjonDto(val arbeidsgiverTreffId: String, val førsteRomnummer: Int)
 
@@ -61,6 +61,11 @@ data class FlyttJobbsøkerRomRequestDto(
     val romnummer: Int,
 )
 
+/** Lista kan ha null-elementer, fordi Jackson er satt opp uten strenge nullsjekker. De avvises i valideringen. */
+data class RomnavnRequestDto(val romnavn: List<RomnavnDto?>)
+
+data class RomnavnDto(val romnummer: Int, val navn: String?)
+
 data class StegRequestDto(val steg: TreffgjennomføringSteg)
 
 data class MøteoppsettRequestDto(
@@ -82,7 +87,7 @@ fun Treffgjennomføring.tilDto(rekrutteringstreffId: String, vurderinger: List<V
     varighetPerMøteMinutter = møteplan.møteoppsett.varighetPerMøteMinutter,
     oppmøte = oppmøte.map { it.somString },
     deltakernummer = deltakernumre.map { it.tilDto() },
-    rom = møteplan.rom.map { it.tilDto() },
+    rom = møteplan.rom.map { it.tilDto(møteplan.romnavn[it.romnummer]) },
     arbeidsgiverRekkefølge = møteplan.arbeidsgiverRekkefølge.map { it.tilDto() },
     interesser = matching.interesser.map { it.tilDto() },
     intervjufordelinger = matching.intervjufordelinger.map { it.tilDto() },
@@ -91,7 +96,7 @@ fun Treffgjennomføring.tilDto(rekrutteringstreffId: String, vurderinger: List<V
 
 private fun Deltakernummer.tilDto() = DeltakernummerDto(personTreffId.somString, deltakernummer)
 
-private fun Rom.tilDto() = RomDto(romnummer, jobbsøkere.map { it.somString })
+private fun Rom.tilDto(navn: String?) = RomDto(romnummer, navn, jobbsøkere.map { it.somString })
 
 private fun ArbeidsgiverRotasjon.tilDto() = ArbeidsgiverRotasjonDto(arbeidsgiverTreffId.somString, førsteRomnummer)
 
