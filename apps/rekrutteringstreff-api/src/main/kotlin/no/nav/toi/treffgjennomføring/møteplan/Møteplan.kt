@@ -21,4 +21,6 @@ data class Møteplan(
     val møteoppsett: Møteoppsett,
     val rom: List<Rom>,
     val arbeidsgiverRekkefølge: List<ArbeidsgiverRotasjon>,
+    /** Egne navn per romnummer. Rom som mangler her, vises som «Rom N». */
+    val romnavn: Map<Int, String>,
 )

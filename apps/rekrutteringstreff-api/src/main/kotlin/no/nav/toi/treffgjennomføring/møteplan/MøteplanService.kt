@@ -12,6 +12,7 @@ import no.nav.toi.treffgjennomføring.TreffgjennomføringWriter
 import no.nav.toi.treffgjennomføring.Treffgjennomføringsrad
 import no.nav.toi.treffgjennomføring.Treffkontekst
 import no.nav.toi.treffgjennomføring.dto.MøteoppsettRequestDto
+import no.nav.toi.treffgjennomføring.dto.RomnavnRequestDto
 import no.nav.toi.treffgjennomføring.dto.TreffgjennomføringDto
 import java.sql.Connection
 import java.time.format.DateTimeFormatter
@@ -94,6 +95,19 @@ class MøteplanService(
             krevMøteoppsett(connection, kontekst, rad)
             val oppmøte = oppmøteRepository.hentFremmøtteJobbsøkere(connection, kontekst.treffDbId)
             repository.erstattRomfordeling(connection, kontekst, Romfordeler.fordelJevnt(oppmøte, kontekst.antallRom))
+        }
+
+    /** Krever bare at rommene finnes. De oppstår ved første innsjekk, før møteoppsettet er lagret. */
+    fun lagreRomnavn(treffId: TreffId, dto: RomnavnRequestDto): TreffgjennomføringDto =
+        writer.skriv(treffId) { connection, kontekst, rad ->
+            kontekst.krevWorkOp()
+            if (!repository.harMøteplan(connection, treffId)) {
+                throw BadRequestResponse("Treffet har ingen rom ennå")
+            }
+            val romnavn = MøteplanValidering.romnavn(dto, kontekst.antallRom)
+            if (romnavn == repository.hentRomnavn(connection, kontekst.treffDbId)) return@skriv
+
+            repository.erstattRomnavn(connection, rad.id, romnavn)
         }
 
     private fun krevMøteoppsett(connection: Connection, kontekst: Treffkontekst, rad: Treffgjennomføringsrad) {

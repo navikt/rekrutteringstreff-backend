@@ -10,14 +10,14 @@ under [Bakgrunn](#bakgrunn).
 
 ## Stegene
 
-| Steg                       | WorkOp | Vanlig treff | Lagres i                                                         |
-| -------------------------- | :----: | :----------: | ---------------------------------------------------------------- |
-| 1. Oppmøte                 |   ✅   |      ✅      | `jobbsoker.status = 'MØTT_OPP'`, `deltakernummer` (bare WorkOp)  |
-| 2. Rom og rotasjon         |   ✅   |      –       | `moteoppsett`, `jobbsoker_romtildeling`, `arbeidsgiver_rotasjon` |
-| 3. Interesse               |   ✅   |      ✅      | `interesse`                                                      |
-| 4. Intervjufordeling       |   ✅   |      –       | `intervjufordeling`                                              |
-| 5. Vurdering og oppfølging |   ✅   |      ✅      | `vurdering`                                                      |
-| 6. Oppsummering            |   ✅   |      ✅      | Ingenting. Steget leser bare.                                    |
+| Steg                       | WorkOp | Vanlig treff | Lagres i                                                                    |
+| -------------------------- | :----: | :----------: | --------------------------------------------------------------------------- |
+| 1. Oppmøte                 |   ✅   |      ✅      | `jobbsoker.status = 'MØTT_OPP'`, `deltakernummer` (bare WorkOp)             |
+| 2. Rom og rotasjon         |   ✅   |      –       | `moteoppsett`, `jobbsoker_romtildeling`, `arbeidsgiver_rotasjon`, `romnavn` |
+| 3. Interesse               |   ✅   |      ✅      | `interesse`                                                                 |
+| 4. Intervjufordeling       |   ✅   |      –       | `intervjufordeling`                                                         |
+| 5. Vurdering og oppfølging |   ✅   |      ✅      | `vurdering`                                                                 |
+| 6. Oppsummering            |   ✅   |      ✅      | Ingenting. Steget leser bare.                                               |
 
 `treffgjennomforing.gjeldende_steg` viser hvor langt arrangøren har kommet. Det går bare
 framover, også når registreringer angres. Arrangøren kan alltid gå tilbake og rette.
@@ -93,6 +93,7 @@ aggregatet.
 | PUT    | `/treffgjennomforing/moteoppsett`              | Setter tidene. Første kall oppretter rom og rotasjon hvis innsjekken ikke har gjort det                  |
 | PUT    | `/treffgjennomforing/romfordeling/{person}`    | Flytter én person til et rom                                                                             |
 | POST   | `/treffgjennomforing/romfordeling/fordel`      | Fordeler alle fremmøtte på nytt                                                                          |
+| PUT    | `/treffgjennomforing/romnavn`                  | Erstatter navnene på alle rommene. Bare WorkOp                                                           |
 | PUT    | `/treffgjennomforing/interesse`                | Setter eller fjerner én interesse                                                                        |
 | PUT    | `/treffgjennomforing/intervjufordeling`        | Lagrer rekkefølgen hos én arbeidsgiver                                                                   |
 | POST   | `/treffgjennomforing/intervjufordeling/fordel` | Fordeler intervjuene på nytt                                                                             |
@@ -115,6 +116,19 @@ Rom og rotasjon:
 - Nye fremmøtte og nye arbeidsgivere får plass ved lesing. `Møteplansynk` lagrer
   plasseringene før og etter endringen, så ingen bytter rom fordi antallet endret seg.
 - Rekkefølgen i et rom følger deltakernummeret.
+- Arrangøren kan gi rommene egne navn, så de stemmer med skiltene på dørene. Navn kan
+  lagres så snart rommene finnes, også før møteoppsettet. Rom uten eget navn har `navn`
+  lik `null` og vises som «Rom N».
+- Lista med romnavn må ha alle rommene, hvert rom én gang. Navn kan ha maks 30 tegn og
+  ikke linjeskift eller kontrolltegn. To rom kan ikke vises med samme navn, uansett store
+  og små bokstaver. Feil gir 400, og meldingen gjengir ikke navnet.
+- Blankt navn gir `null`. `romnavn` har bare rader for rom med eget navn. Skriver arrangøren
+  «Rom 2» på rom 2, er det også et eget navn, så det beholdes når rommet får nytt nummer.
+- Romnavnet følger rommet. Slettes en arbeidsgiver, forsvinner navnet på rommet som
+  fjernes, og navnene på rommene etter flyttes ett nummer ned. Et nytt rom har ikke navn.
+  «Fordel på nytt», flytting og endret oppmøte påvirker ikke navnene.
+- Et navn som «Rom 5» kan bli likt et standardnavn når antall rom endres. Backend hindrer
+  ikke det. Frontend viser en advarsel.
 - Deltakernummer deles ut ved oppmøte på WorkOp. Personen får det laveste ledige nummeret,
   fra 1. Fjernes oppmøtet, blir nummeret ledig og gis til den neste som registreres møtt.
   De andre beholder numrene sine.
@@ -180,8 +194,8 @@ frontend viser navnet i detaljteksten.
 | `JOBBTILBUD_GITT`, `ANGRE_JOBBTILBUD_GITT` | Jobbtilbud krysses av eller fjernes                  | `arbeidsgiverTreffId`                                  |
 
 På treffet skrives `TREFFGJENNOMFØRING_OPPRETTET`, `TREFFGJENNOMFØRING_OPPSETT_ENDRET` og
-`TREFFGJENNOMFØRING_INTERVJUFORDELING_FORDELT`. Rom, interesse og intervjufordeling
-skriver ingen hendelser. Tabellene er selv fasiten.
+`TREFFGJENNOMFØRING_INTERVJUFORDELING_FORDELT`. Rom, romnavn, interesse og
+intervjufordeling skriver ingen hendelser. Tabellene er selv fasiten.
 
 ## Tester
 

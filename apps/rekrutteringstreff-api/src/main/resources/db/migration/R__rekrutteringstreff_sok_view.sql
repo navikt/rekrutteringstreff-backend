@@ -1,4 +1,6 @@
-CREATE OR REPLACE VIEW rekrutteringstreff_sok_view AS
+DROP VIEW IF EXISTS rekrutteringstreff_sok_view;
+
+CREATE VIEW rekrutteringstreff_sok_view AS
 SELECT
     rt.id,
     rt.tittel,

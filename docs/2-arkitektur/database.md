@@ -284,7 +284,7 @@ Samleendepunktet `GET /api/rekrutteringstreff/{id}/hendelser` gjør en `UNION AL
 - **naringskode**: Næringskoder for arbeidsgivere (kan ha flere per arbeidsgiver)
 - **ki_spørring_logg**: Logger AI/KI-spørringer med metadata og modereringsinfo - se [KI-tekstvalidering](../5-ki/ki-tekstvalidering.md)
 
-### Treffgjennomføring (V14)
+### Treffgjennomføring (V14 og V24)
 
 Selve dagen deltakerne møtes. Kolonnen «Variant» sier bare hvilke tabeller en
 vanlig treffgjennomføring lar stå tomme - skjemaet er det samme for begge.
@@ -297,6 +297,7 @@ Se [treffgjennomføring](treffgjennomforing.md) for steg, regler og endepunkter.
 | **deltakernummer**            | Nummeret på det fysiske kortet. Unikt per treff, blir ledig når oppmøtet fjernes | WorkOp  |
 | **jobbsoker_romtildeling**    | Hvem som sitter i hvilket rom. Rekkefølgen i rommet følger deltakernummeret | WorkOp  |
 | **arbeidsgiver_rotasjon**     | Hvor arbeidsgiveren starter i rotasjonen                            | WorkOp  |
+| **romnavn**                   | Egne navn på rom (V24). Rom uten rad vises som «Rom N»              | WorkOp  |
 | **interesse**                 | Hvilke arbeidsgivere en jobbsøker vil møte                          | Begge   |
 | **intervjufordeling**         | Plassering (tidsluke) og om jobbsøkeren er over sperrelinjen        | WorkOp  |
 | **vurdering**                 | Resultatet av møtet; notater lagres i kolonnen `vurderingsnotat` (`text[]`) | Begge   |
@@ -363,6 +364,7 @@ Migrasjonsfilene ligger i `apps/rekrutteringstreff-api/src/main/resources/db/mig
 | ------- | ------------------------------ | -------------------------------------------------- |
 | V1      | `V1__init.sql`                 | Initiell opprettelse av alle tabeller              |
 | V14     | `V14__treffgjennomforing.sql`  | Åtte nye tabeller for treffgjennomføring           |
+| V24     | `V24__romnavn.sql`             | Egne navn på rom i treffgjennomføringen            |
 
 ## Indekser
 
